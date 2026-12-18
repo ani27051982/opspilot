@@ -3,7 +3,6 @@
 # OpsPilot
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ani27051982/opspilot/ci.yml?branch=main&label=CI)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
-[![Coverage](https://codecov.io/github/ani27051982/opspilot/branch/main/graph/badge.svg)](https://codecov.io/github/ani27051982/opspilot)
 [![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-python.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
 [![Java coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-java.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
 [![Frontend coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-frontend.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
