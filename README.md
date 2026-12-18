@@ -3,7 +3,7 @@
 # OpsPilot
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ani27051982/opspilot/ci.yml?branch=main&label=CI)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
-[![Coverage gate](https://img.shields.io/badge/coverage-gate%2090%25-blue)](https://github.com/ani27051982/opspilot/actions)
+[![Coverage](https://codecov.io/github/ani27051982/opspilot/branch/main/graph/badge.svg)](https://codecov.io/github/ani27051982/opspilot)
 [![Java 21](https://img.shields.io/badge/Java-21-orange?logo=openjdk)](https://openjdk.org/)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)](https://python.org/)
 [![Docker](https://img.shields.io/badge/Docker-supported-2496ED?logo=docker&logoColor=white)](https://docker.com/)
@@ -74,7 +74,7 @@ Python checks:
 cd services/python
 pip install -r requirements-dev.txt
 ruff check app tests
-pytest --cov=app --cov-report=term-missing --cov-fail-under=90
+pytest --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml --cov-fail-under=90
 ```
 
 Java checks:
@@ -85,7 +85,7 @@ mvn -B -f services/java/pom.xml verify
 
 ## CI and badges
 
-GitHub Actions runs Python lint/tests with an 90% coverage gate, Java verification, frontend tests and production build, and container builds for pushes and pull requests. The CI badge reports the latest workflow status; the coverage badge describes the configured threshold.
+GitHub Actions enforces a 90% minimum coverage gate independently for Python and Java. The Codecov badge above reports the latest measured coverage from both CI uploads.
 
 ## Security
 
