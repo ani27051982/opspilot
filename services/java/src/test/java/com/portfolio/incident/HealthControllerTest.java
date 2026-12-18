@@ -15,8 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class HealthControllerTest {
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
     @Test
     void privateEndpointRequiresAuthentication() throws Exception {
@@ -29,6 +28,13 @@ class HealthControllerTest {
         mvc.perform(get("/api/v1/private"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.access").value("authenticated"));
+    }
+
+    @Test
+    @WithMockUser(roles = "admin")
+    void dependencyEndpointRejectsAuthenticatedUserWithoutAllowedRole() throws Exception {
+        mvc.perform(get("/api/v1/private/dependencies"))
+            .andExpect(status().isForbidden());
     }
 
     @Test
