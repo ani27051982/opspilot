@@ -25,7 +25,7 @@ jobs:
           cache-dependency-path: services/python/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: ruff check app tests
-      - run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+      - run: pytest --cov=app --cov-report=term-missing --cov-fail-under=90
   java:
     runs-on: ubuntu-latest
     steps:
