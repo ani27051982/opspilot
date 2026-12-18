@@ -35,17 +35,6 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Generate Java coverage diagnostics
-        run: |
-          mvn -B -f services/java/pom.xml test jacoco:report
-          python - <<'PY'
-          import xml.etree.ElementTree as ET
-          report = ET.parse('services/java/target/site/jacoco/jacoco.xml').getroot()
-          for cls in report.findall('.//class'):
-              uncovered = [line.attrib['nr'] for line in cls.findall('lines/line') if int(line.attrib['mi']) > 0]
-              if uncovered:
-                  print(f"UNCOVERED {cls.attrib['name']}: lines {', '.join(uncovered)}")
-          PY
       - run: mvn -B -f services/java/pom.xml verify
   frontend:
     runs-on: ubuntu-latest
