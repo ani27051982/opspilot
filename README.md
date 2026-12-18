@@ -4,6 +4,9 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ani27051982/opspilot/ci.yml?branch=main&label=CI)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/github/ani27051982/opspilot/branch/main/graph/badge.svg)](https://codecov.io/github/ani27051982/opspilot)
+[![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-python.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
+[![Java coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-java.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
+[![Frontend coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-frontend.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
 [![Java 21](https://img.shields.io/badge/Java-21-orange?logo=openjdk)](https://openjdk.org/)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)](https://python.org/)
 [![Docker](https://img.shields.io/badge/Docker-supported-2496ED?logo=docker&logoColor=white)](https://docker.com/)
@@ -83,9 +86,17 @@ Java checks:
 mvn -B -f services/java/pom.xml verify
 ```
 
+Frontend checks:
+
+```bash
+cd frontend
+npm ci
+npm run coverage
+```
+
 ## CI and badges
 
-GitHub Actions enforces a 90% minimum coverage gate independently for Python and Java. The Codecov badge above reports the latest measured coverage from both CI uploads.
+GitHub Actions enforces a 90% minimum line coverage gate independently for Python, Java and the frontend. The Codecov badge above reports the latest measured coverage from the Python and Java uploads; the Python, Java and Frontend coverage badges show the line coverage measured by the latest CI run on `main`.
 
 ## Security
 

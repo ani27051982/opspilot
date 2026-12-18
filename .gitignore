@@ -11,3 +11,5 @@ dist/
 *.tsbuildinfo
 .env
 .idea/
+coverage/
+.coverage-badges/

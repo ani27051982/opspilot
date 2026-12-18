@@ -17,7 +17,7 @@ jobs:
   python:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       id-token: write
     defaults:
       run:
@@ -38,11 +38,18 @@ jobs:
           use_oidc: true
           files: services/python/coverage.xml
           flags: python
+      - name: Python coverage badge (90% line minimum)
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/coverage_badge.py" --report coverage.xml --name coverage-python --label "python coverage" --out "$GITHUB_WORKSPACE/.coverage-badges"
+      - name: Publish coverage badges
+        working-directory: ${{ github.workspace }}
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/scripts/publish_coverage_badges.sh
 
   java:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       id-token: write
     steps:
       - uses: actions/checkout@v7
@@ -58,9 +65,17 @@ jobs:
           use_oidc: true
           files: services/java/target/site/jacoco/jacoco.xml
           flags: java
+      - name: Java coverage badge (90% line minimum)
+        run: python3 .github/scripts/coverage_badge.py --report services/java/target/site/jacoco/jacoco.xml --name coverage-java --label "java coverage"
+      - name: Publish coverage badges
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/scripts/publish_coverage_badges.sh
 
   frontend:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: frontend
@@ -72,8 +87,15 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm run coverage
+      - name: Frontend coverage badge (90% line minimum)
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/coverage_badge.py" --report coverage/lcov.info --name coverage-frontend --label "frontend coverage" --out "$GITHUB_WORKSPACE/.coverage-badges"
       - run: npm run build
+      - name: Publish coverage badges
+        working-directory: ${{ github.workspace }}
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/scripts/publish_coverage_badges.sh
 
   containers:
     needs: [python, java, frontend]

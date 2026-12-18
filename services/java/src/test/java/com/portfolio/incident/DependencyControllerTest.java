@@ -1,5 +1,5 @@
 // Author: Animesh Kumar Dubey
-package incident;
+package com.portfolio.incident;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisConnection;

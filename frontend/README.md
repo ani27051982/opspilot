@@ -33,6 +33,12 @@ Run the UI tests:
 npm test
 ```
 
+Run them with line coverage (fails below 90%):
+
+```bash
+npm run coverage
+```
+
 ## Run with the local platform
 
 From the repository root, start the API, AI service, PostgreSQL, Redis, and Keycloak using Docker Compose:
@@ -45,4 +51,4 @@ In a second terminal run `cd frontend && npm install && npm run dev`. The UI can
 
 ## Tests and build
 
-Vitest and React Testing Library verify incident selection, simulation gating, and the requirement for a second reviewer. GitHub Actions runs the test suite and production build on pushes and pull requests.
+Vitest and React Testing Library verify incident selection, simulation gating, and the requirement for a second reviewer. GitHub Actions runs the test suite with a 90% line coverage gate and the production build on pushes and pull requests.

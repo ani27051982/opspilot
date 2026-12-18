@@ -1,5 +1,5 @@
 // Author: Animesh Kumar Dubey
-package incident;
+package com.portfolio.incident;
 
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
