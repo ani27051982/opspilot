@@ -1,0 +1,13 @@
+# Author: Animesh Kumar Dubey
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+target/
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.idea/
