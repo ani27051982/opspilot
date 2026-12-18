@@ -50,8 +50,9 @@ for attempt in 1 2 3 4 5 6; do
       echo "Badges unchanged."
       exit 0
     fi
-    git commit --quiet -m "Update coverage badges for ${GITHUB_SHA:0:7} [skip ci]"
-    git push --quiet origin "HEAD:refs/heads/$BRANCH"
+    # set -e does not apply inside a subshell on the left of &&, so check each step.
+    git commit --quiet -m "Update coverage badges for ${GITHUB_SHA:0:7} [skip ci]" || exit 1
+    git push --quiet origin "HEAD:refs/heads/$BRANCH" || exit 1
     echo "Badges published to $BRANCH."
   ) && { git worktree remove --force "$WORK/b"; exit 0; }
   git worktree remove --force "$WORK/b" || true
