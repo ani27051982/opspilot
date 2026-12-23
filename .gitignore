@@ -12,4 +12,6 @@ dist/
 .env
 .idea/
 coverage/
+scan-results/
+frontend/e2e/artifacts/
 .coverage-badges/

@@ -1,0 +1,2696 @@
+# Author: Animesh Kumar Dubey
+# Made by clouds/check_chart.sh write. Change the chart, not this file.
+---
+# Source: opspilot/templates/sandbox.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+
+---
+# Source: opspilot/templates/network.yaml
+# Nothing may reach these pods, except what the policies below allow.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-closed
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+  policyTypes: [Ingress]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: gateway
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 35.191.0.0/16
+        - ipBlock:
+            cidr: 130.211.0.0/22
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: anomaly-watcher
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: sandbox
+      ports: [{protocol: TCP, port: 8080}]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-opspilot-api
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: opspilot-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: opspilot-api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: gateway
+      ports: [{protocol: TCP, port: 8080}]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-console
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: console
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: gateway
+      ports: [{protocol: TCP, port: 8080}]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-agent-service
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: agent-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: agent-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: opspilot-api
+      ports: [{protocol: TCP, port: 8000}]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-tools
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: tools
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: tools
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: investigator
+      ports: [{protocol: TCP, port: 8000}]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-ai-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: ai-gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: ai-gateway
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: investigator
+      ports: [{protocol: TCP, port: 1975}]
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports: [{protocol: TCP, port: 1064}]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-policy
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: policy
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: opspilot-api
+      ports: [{protocol: TCP, port: 8181}]
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: sandbox
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: sandbox
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: opspilot-api
+      ports: [{protocol: TCP, port: 8092}]
+
+---
+# Source: opspilot/templates/guards.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-policy
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: policy
+
+---
+# Source: opspilot/templates/guards.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-ai-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: ai-gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: ai-gateway
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: gateway
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-opspilot-api
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: opspilot-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: opspilot-api
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-console
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: console
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-agent-service
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: agent-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: agent-service
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-tools
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: tools
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: tools
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-investigator
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: investigator
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: investigator
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: opspilot-telemetry-worker
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: telemetry-worker
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: telemetry-worker
+
+---
+# Source: opspilot/templates/access.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opspilot-agents
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+  annotations:
+    iam.gke.io/gcp-service-account: <workload_service_accounts.opspilot-agents>
+    iam.gke.io/return-principal-id-as-email: "true"
+# The clouds add a token of their own to the pod. Only the sandbox talks to Kubernetes, and its pod asks for it.
+automountServiceAccountToken: false
+
+---
+# Source: opspilot/templates/access.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opspilot-api
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+  annotations:
+    iam.gke.io/gcp-service-account: <workload_service_accounts.opspilot-api>
+    iam.gke.io/return-principal-id-as-email: "true"
+# The clouds add a token of their own to the pod. Only the sandbox talks to Kubernetes, and its pod asks for it.
+automountServiceAccountToken: false
+
+---
+# Source: opspilot/templates/access.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+# The clouds add a token of their own to the pod. Only the sandbox talks to Kubernetes, and its pod asks for it.
+automountServiceAccountToken: false
+
+---
+# Source: opspilot/templates/guards.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opspilot-policy
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+data:
+  change.rego: |
+    # Author: Animesh Kumar Dubey
+    #
+    # Who may change what. The API asks for data.opspilot.change before a change is tried and again just
+    # before it runs, and takes no answer for a no.
+    package opspilot.change
+    
+    import rego.v1
+    
+    # What a command may do. The sandbox checks the same limits once more.
+    settings := {"DB_POOL_SIZE": {"low": 5, "high": 200}, "RETRY_LIMIT": {"low": 0, "high": 5}}
+    
+    most_replicas := 20
+    
+    most_changes_in_an_hour := 3
+    
+    default allow := false
+    
+    allow if count(reasons) == 0
+    
+    # A question with a gap in it would slip past the rules below, so it is refused.
+    reasons contains "The question is not complete" if not complete
+    
+    complete if {
+    	is_string(input.service)
+    	is_string(input.action)
+    	is_object(input.parameters)
+    	is_boolean(input.frozen)
+    	is_number(input.tier)
+    	is_number(input.changesInTheLastHour)
+    	input.risk in {"LOW", "MEDIUM", "HIGH"}
+    }
+    
+    reasons contains "Changes are frozen for this company" if input.frozen
+    
+    reasons contains sprintf("%v is not an allowed action", [input.action]) if not input.action in {"ROLLBACK", "RESTART", "SCALE", "SET_CONFIG"}
+    
+    reasons contains sprintf("%v takes no parameters", [input.action]) if {
+    	input.action in {"ROLLBACK", "RESTART"}
+    	count(input.parameters) > 0
+    }
+    
+    reasons contains sprintf("SCALE takes replicas, a whole number from 1 to %d", [most_replicas]) if {
+    	input.action == "SCALE"
+    	not replicas_fit
+    }
+    
+    replicas_fit if {
+    	object.keys(input.parameters) == {"replicas"}
+    	whole(input.parameters.replicas)
+    	input.parameters.replicas >= 1
+    	input.parameters.replicas <= most_replicas
+    }
+    
+    reasons contains "SET_CONFIG takes a name from the list and a value inside its limits" if {
+    	input.action == "SET_CONFIG"
+    	not setting_fits
+    }
+    
+    setting_fits if {
+    	object.keys(input.parameters) == {"name", "value"}
+    	limits := settings[input.parameters.name]
+    	whole(input.parameters.value)
+    	input.parameters.value >= limits.low
+    	input.parameters.value <= limits.high
+    }
+    
+    whole(value) if {
+    	is_number(value)
+    	floor(value) == value
+    }
+    
+    # One service that is changed again and again needs a person, not another change.
+    reasons contains sprintf("%s had %d changes in the last hour", [input.service, input.changesInTheLastHour]) if {
+    	input.changesInTheLastHour >= most_changes_in_an_hour
+    }
+    
+    # With one replica an important service is away whenever that one restarts.
+    reasons contains "A tier 1 service needs at least 2 replicas" if {
+    	input.tier == 1
+    	input.action == "SCALE"
+    	input.parameters.replicas == 1
+    }
+    
+    # How many people other than the requester have to agree.
+    default approvals := 1
+    
+    approvals := 2 if {
+    	input.tier == 1
+    	input.risk == "HIGH"
+    }
+    
+
+---
+# Source: opspilot/templates/guards.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opspilot-ai-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: ai-gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+data:
+  models.yaml: |
+    # Author: Animesh Kumar Dubey
+    # Model routes to OpenAI and to any second provider with an OpenAI-compatible address.
+    # The agents ask for "agent-primary" and "agent-backup"; this file decides which
+    # provider and model that is, and adds the provider's key, so the agents never hold one. Switching
+    # from the first model to the second is the agents' job (services/python/app/model.py), because
+    # this version sends a retry to the second provider with the first provider's key and model name.
+    # Prometheus reads tokens and latency per model from port 1064.
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: GatewayClass
+    metadata: {name: aigw-run}
+    spec: {controllerName: gateway.envoyproxy.io/gatewayclass-controller}
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    metadata: {name: aigw-run, namespace: default}
+    spec:
+      gatewayClassName: aigw-run
+      listeners:
+        - {name: http, protocol: HTTP, port: 1975}
+      infrastructure:
+        parametersRef: {group: gateway.envoyproxy.io, kind: EnvoyProxy, name: envoy-ai-gateway}
+    ---
+    apiVersion: gateway.envoyproxy.io/v1alpha1
+    kind: EnvoyProxy
+    metadata: {name: envoy-ai-gateway, namespace: default}
+    spec:
+      logging: {level: {default: error}}
+    ---
+    apiVersion: aigateway.envoyproxy.io/v1beta1
+    kind: AIGatewayRoute
+    metadata: {name: models, namespace: default}
+    spec:
+      parentRefs:
+        - {name: aigw-run, kind: Gateway, group: gateway.networking.k8s.io}
+      rules:
+        - matches:
+            - headers: [{type: Exact, name: x-ai-eg-model, value: agent-primary}]
+          timeouts: {request: 60s}
+          backendRefs:
+            - {name: primary, modelNameOverride: "${PRIMARY_MODEL}"}
+        - matches:
+            - headers: [{type: Exact, name: x-ai-eg-model, value: agent-backup}]
+          timeouts: {request: 60s}
+          backendRefs:
+            - {name: backup, modelNameOverride: "${BACKUP_MODEL}"}
+    ---
+    apiVersion: aigateway.envoyproxy.io/v1beta1
+    kind: AIServiceBackend
+    metadata: {name: primary, namespace: default}
+    spec:
+      schema: {name: OpenAI, prefix: "${PRIMARY_PATH}"}
+      backendRef: {name: primary, kind: Backend, group: gateway.envoyproxy.io}
+    ---
+    apiVersion: gateway.envoyproxy.io/v1alpha1
+    kind: Backend
+    metadata: {name: primary, namespace: default}
+    spec:
+      endpoints: [{fqdn: {hostname: "${PRIMARY_HOST}", port: 443}}]
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: BackendTLSPolicy
+    metadata: {name: primary-tls, namespace: default}
+    spec:
+      targetRefs: [{group: gateway.envoyproxy.io, kind: Backend, name: primary}]
+      validation: {wellKnownCACertificates: System, hostname: "${PRIMARY_HOST}"}
+    ---
+    apiVersion: aigateway.envoyproxy.io/v1beta1
+    kind: BackendSecurityPolicy
+    metadata: {name: primary-key, namespace: default}
+    spec:
+      targetRefs: [{group: aigateway.envoyproxy.io, kind: AIServiceBackend, name: primary}]
+      type: APIKey
+      apiKey: {secretRef: {name: primary-key, namespace: default}}
+    ---
+    apiVersion: v1
+    kind: Secret
+    metadata: {name: primary-key, namespace: default}
+    type: Opaque
+    stringData: {apiKey: "${PRIMARY_API_KEY}"}
+    ---
+    apiVersion: aigateway.envoyproxy.io/v1beta1
+    kind: AIServiceBackend
+    metadata: {name: backup, namespace: default}
+    spec:
+      schema: {name: OpenAI, prefix: "${BACKUP_PATH}"}
+      backendRef: {name: backup, kind: Backend, group: gateway.envoyproxy.io}
+    ---
+    apiVersion: gateway.envoyproxy.io/v1alpha1
+    kind: Backend
+    metadata: {name: backup, namespace: default}
+    spec:
+      endpoints: [{fqdn: {hostname: "${BACKUP_HOST}", port: 443}}]
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: BackendTLSPolicy
+    metadata: {name: backup-tls, namespace: default}
+    spec:
+      targetRefs: [{group: gateway.envoyproxy.io, kind: Backend, name: backup}]
+      validation: {wellKnownCACertificates: System, hostname: "${BACKUP_HOST}"}
+    ---
+    apiVersion: aigateway.envoyproxy.io/v1beta1
+    kind: BackendSecurityPolicy
+    metadata: {name: backup-key, namespace: default}
+    spec:
+      targetRefs: [{group: aigateway.envoyproxy.io, kind: AIServiceBackend, name: backup}]
+      type: APIKey
+      apiKey: {secretRef: {name: backup-key, namespace: default}}
+    ---
+    apiVersion: v1
+    kind: Secret
+    metadata: {name: backup-key, namespace: default}
+    type: Opaque
+    stringData: {apiKey: "${BACKUP_API_KEY}"}
+    
+
+---
+# Source: opspilot/templates/sandbox.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: sandbox
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+
+---
+# Source: opspilot/templates/sandbox.yaml
+# All that a change can ever touch: the deployments of this one namespace, and of these only to change
+# them, never to make or remove one.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: sandbox
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+  namespace: opspilot-sandbox
+rules:
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, patch]}
+  - {apiGroups: [apps], resources: [replicasets], verbs: [list]}
+  - {apiGroups: [""], resources: [pods], verbs: [list]}
+
+---
+# Source: opspilot/templates/sandbox.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: sandbox
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+  namespace: opspilot-sandbox
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: opspilot-sandbox}
+subjects:
+  - {kind: ServiceAccount, name: opspilot-sandbox, namespace: opspilot}
+
+---
+# Source: opspilot/templates/guards.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-policy
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: policy
+  ports:
+    - {name: http, port: 8181, targetPort: http}
+
+---
+# Source: opspilot/templates/guards.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-ai-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: ai-gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: ai-gateway
+  ports:
+    - {name: http, port: 1975, targetPort: http}
+    - {name: metrics, port: 1064, targetPort: metrics}
+
+---
+# Source: opspilot/templates/sandbox.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: sandbox
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: sandbox
+  ports:
+    - {name: http, port: 8092, targetPort: http}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: gateway
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+    - {name: management, port: 9080, targetPort: management}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-opspilot-api
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: opspilot-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: opspilot-api
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-console
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: console
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-agent-service
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: agent-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: agent-service
+  ports:
+    - {name: http, port: 8000, targetPort: http}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-tools
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: tools
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: tools
+  ports:
+    - {name: http, port: 8000, targetPort: http}
+
+---
+# Source: opspilot/templates/guards.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-policy
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: policy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: policy
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+      annotations:
+        checksum/policy: c4210e3726060d627782009b333d73ed03a110f279ea0981c1d89489a013fa44
+    spec:
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: policy
+      containers:
+        - name: policy
+          image: "openpolicyagent/opa:1.23.3"
+          imagePullPolicy: IfNotPresent
+          args: ["run","--server","--addr=0.0.0.0:8181","--disable-telemetry","--log-level=error","/policy/change.rego"]
+          ports:
+            - {name: http, containerPort: 8181}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 20m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - mountPath: /policy
+              name: policy
+              readOnly: true
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+        - configMap:
+            name: opspilot-policy
+          name: policy
+
+---
+# Source: opspilot/templates/guards.yaml
+# One pod with the whole Envoy AI Gateway inside, configured by a file as in Docker Compose.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-ai-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: ai-gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: ai-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: ai-gateway
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+      annotations:
+        checksum/models: f69580755a1daccb73bca69e19bfda461d22dc486a8029a707746e7608e986bf
+    spec:
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: ai-gateway
+      containers:
+        - name: ai-gateway
+          image: "envoyproxy/ai-gateway-cli:v1.3.0"
+          imagePullPolicy: IfNotPresent
+          args: ["run","/config/models.yaml"]
+          ports:
+            - {name: http, containerPort: 1975}
+            - {name: metrics, containerPort: 1064}
+          env:
+            - {name: PRIMARY_HOST, value: "generativelanguage.googleapis.com"}
+            - {name: PRIMARY_PATH, value: "/v1beta/openai"}
+            - {name: PRIMARY_MODEL, value: "gemini-2.5-flash"}
+            - name: PRIMARY_API_KEY
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: PRIMARY_MODEL_KEY}}
+            - {name: BACKUP_HOST, value: "generativelanguage.googleapis.com"}
+            - {name: BACKUP_PATH, value: "/v1beta/openai"}
+            - {name: BACKUP_MODEL, value: "gemini-2.5-flash-lite"}
+            - name: BACKUP_API_KEY
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: BACKUP_MODEL_KEY}}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - mountPath: /config
+              name: config
+              readOnly: true
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+        - configMap:
+            name: opspilot-ai-gateway
+          name: config
+
+---
+# Source: opspilot/templates/sandbox.yaml
+# Carries out approved changes. It has the public half of the command key, and remembers every command, so
+# there is one pod with a volume.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-sandbox
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: sandbox
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: sandbox
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: sandbox
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-sandbox
+      automountServiceAccountToken: true
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: sandbox
+      containers:
+        - name: sandbox
+          image: "<registry_url>/opspilot-sandbox:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8092}
+          env:
+            - {name: COMMAND_PUBLIC_KEY, value: "<command_public_key>"}
+            - {name: SANDBOX_TARGET, value: kubernetes}
+            - {name: SANDBOX_NAMESPACE, value: "opspilot-sandbox"}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - mountPath: /data
+              name: data
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+        - name: data
+          persistentVolumeClaim:
+            claimName: opspilot-sandbox
+
+---
+# Source: opspilot/templates/services.yaml
+# The only door from outside: the console and the API share its address.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: gateway
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: gateway
+      containers:
+        - name: gateway
+          image: "<registry_url>/opspilot-gateway:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: management, containerPort: 9080}
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - name: ANOMALY_SOURCE_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: ANOMALY_SOURCE_SECRET}}
+            - name: MONITORING_SOURCE_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: MONITORING_SOURCE_SECRET}}
+            - name: SPRING_APPLICATION_JSON
+              value: '{"gateway":{"signed":{"sources":{"anomaly-model-northwind":"$(ANOMALY_SOURCE_SECRET)","monitoring":"$(MONITORING_SOURCE_SECRET)"}}}}'
+            - {name: API_URL, value: http://opspilot-opspilot-api:8080}
+            - {name: CONSOLE_URL, value: http://opspilot-console:8080}
+            - {name: TRUSTED_PROXIES, value: "1"}
+            - {name: LIMIT_ADDRESS_RATE, value: "500"}
+            - {name: LIMIT_ADDRESS_BURST, value: "1000"}
+            - {name: LIMIT_SOURCE_RATE, value: "100"}
+            - {name: LIMIT_SOURCE_BURST, value: "200"}
+            - {name: LIMIT_USER_RATE, value: "20"}
+            - {name: LIMIT_USER_BURST, value: "40"}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: management}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 200m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-console
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: console
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: console
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 101
+        runAsGroup: 101
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: console
+      containers:
+        - name: console
+          image: "<registry_url>/opspilot-console:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: OIDC_URL, value: "https://sso.example.com"}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 250m
+              memory: 128Mi
+            requests:
+              cpu: 20m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - mountPath: /etc/nginx/conf.d
+              name: conf
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+        - emptyDir: {}
+          name: conf
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-agent-service
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: agent-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: agent-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: agent-service
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: agent-service
+      containers:
+        - name: agent-service
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: NEO4J_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: NEO4J_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://opspilot:$(DATABASE_PASSWORD)@<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: NEO4J_URL, value: "neo4j+s://<aura_host>"}
+            - {name: NEO4J_USER, value: "neo4j"}
+            # Who only looks gets the user who can change nothing.
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_READER_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://reader:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: DATABRICKS_HOST, value: "<databricks_host>"}
+            - {name: DATABRICKS_HTTP_PATH, value: "<databricks_http_path>"}
+            - {name: DATABRICKS_TABLE, value: "opspilot.history.events"}
+            - {name: DATABRICKS_CLIENT_ID, value: "<databricks_client_id>"}
+            - name: DATABRICKS_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABRICKS_CLIENT_SECRET}}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+# The tools of the agents. They can only read.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-tools
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: tools
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: tools
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: tools
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: tools
+      containers:
+        - name: tools
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn","--factory","app.tools:create_app","--host","0.0.0.0","--port","8000","--no-access-log"]
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: NEO4J_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: NEO4J_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://opspilot:$(DATABASE_PASSWORD)@<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: NEO4J_URL, value: "neo4j+s://<aura_host>"}
+            - {name: NEO4J_USER, value: "neo4j"}
+            # Who only looks gets the user who can change nothing.
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_READER_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://reader:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: OIDC_AUDIENCE, value: opspilot-tools}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-anomaly-watcher
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: anomaly-watcher
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: anomaly-watcher
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: anomaly-watcher
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: anomaly-watcher
+      containers:
+        - name: anomaly-watcher
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","anomalies"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: NEO4J_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: NEO4J_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://opspilot:$(DATABASE_PASSWORD)@<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: NEO4J_URL, value: "neo4j+s://<aura_host>"}
+            - {name: NEO4J_USER, value: "neo4j"}
+            # Who only looks gets the user who can change nothing.
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_READER_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://reader:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: PLATFORM_URL, value: http://opspilot-gateway:8080}
+            - {name: SOURCE_NAME, value: anomaly-model}
+            - name: SOURCE_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: ANOMALY_SOURCE_SECRET}}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-catalog-worker
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: catalog-worker
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: catalog-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: catalog-worker
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: catalog-worker
+      containers:
+        - name: catalog-worker
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","catalog"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: NEO4J_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: NEO4J_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://opspilot:$(DATABASE_PASSWORD)@<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: NEO4J_URL, value: "neo4j+s://<aura_host>"}
+            - {name: NEO4J_USER, value: "neo4j"}
+            # Who only looks gets the user who can change nothing.
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://opspilot:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-history-worker
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: history-worker
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: history-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: history-worker
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: history-worker
+      containers:
+        - name: history-worker
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","history"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: NEO4J_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: NEO4J_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://opspilot:$(DATABASE_PASSWORD)@<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: NEO4J_URL, value: "neo4j+s://<aura_host>"}
+            - {name: NEO4J_USER, value: "neo4j"}
+            # Who only looks gets the user who can change nothing.
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://opspilot:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: DATABRICKS_HOST, value: "<databricks_host>"}
+            - {name: DATABRICKS_HTTP_PATH, value: "<databricks_http_path>"}
+            - {name: DATABRICKS_TABLE, value: "opspilot.history.events"}
+            - {name: DATABRICKS_CLIENT_ID, value: "<databricks_client_id>"}
+            - name: DATABRICKS_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABRICKS_CLIENT_SECRET}}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-investigator
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: investigator
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: investigator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: investigator
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: investigator
+      containers:
+        - name: investigator
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","investigations"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: NEO4J_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: NEO4J_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://opspilot:$(DATABASE_PASSWORD)@<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: NEO4J_URL, value: "neo4j+s://<aura_host>"}
+            - {name: NEO4J_USER, value: "neo4j"}
+            # Who only looks gets the user who can change nothing.
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://opspilot:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: SERVICE_CLIENT_ID, value: opspilot-agents}
+            - name: SERVICE_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: AGENTS_CLIENT_SECRET}}
+            - {name: TOOLS_URL, value: "http://opspilot-tools:8000/mcp"}
+            - {name: MODEL_URL, value: "http://opspilot-ai-gateway:1975/v1"}
+            - {name: TOKENS_PER_TENANT_HOUR, value: "200000"}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot-telemetry-worker
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: telemetry-worker
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: telemetry-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: telemetry-worker
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: telemetry-worker
+      containers:
+        - name: telemetry-worker
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","telemetry"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: NEO4J_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: NEO4J_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://opspilot:$(DATABASE_PASSWORD)@<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: NEO4J_URL, value: "neo4j+s://<aura_host>"}
+            - {name: NEO4J_USER, value: "neo4j"}
+            # Who only looks gets the user who can change nothing.
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://opspilot:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: opspilot-gateway
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: opspilot-gateway}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: opspilot-agent-service
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: agent-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: opspilot-agent-service}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}
+
+---
+# Source: opspilot/templates/services.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: opspilot-opspilot-api
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/component: opspilot-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  replicas: 2
+  serviceName: opspilot-opspilot-api
+  # All at once: the pods share the work through the database and need no order.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opspilot
+      app.kubernetes.io/instance: opspilot
+      app.kubernetes.io/component: opspilot-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: opspilot-api
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      serviceAccountName: opspilot-api
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: opspilot
+              app.kubernetes.io/instance: opspilot
+              app.kubernetes.io/component: opspilot-api
+      containers:
+        - name: opspilot-api
+          image: "<registry_url>/opspilot-api:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "redis://<redis_endpoint>/0"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/opspilot"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/certs"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot/protocol/openid-connect/token"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: SPRING_KAFKA_PROPERTIES_SASL_MECHANISM, value: OAUTHBEARER}
+            - {name: SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG, value: org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required;}
+            - {name: SPRING_KAFKA_PROPERTIES_SASL_LOGIN_CALLBACK_HANDLER_CLASS, value: com.google.cloud.hosted.kafka.auth.GcpLoginCallbackHandler}
+            - name: ANOMALY_SOURCE_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: ANOMALY_SOURCE_SECRET}}
+            - name: MONITORING_SOURCE_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: MONITORING_SOURCE_SECRET}}
+            - name: SPRING_APPLICATION_JSON
+              value: '{"opspilot":{"sources":{"anomaly-model-northwind":{"secret":"$(ANOMALY_SOURCE_SECRET)","tenant":"northwind"},"monitoring":{"secret":"$(MONITORING_SOURCE_SECRET)","tenant":"northwind"}}}}'
+            - {name: JDBC_DATABASE_URL, value: "jdbc:postgresql://<db_endpoint>:5432/opspilot?sslmode=require"}
+            - {name: DATABASE_USER, value: "opspilot"}
+            - {name: DATABASE_POOL_SIZE, value: "20"}
+            - {name: AGENT_SERVICE_URL, value: http://opspilot-agent-service:8000}
+            - {name: AGENT_SERVICE_CLIENT_REGISTRATION, value: agent-service}
+            - {name: POLICY_URL, value: http://opspilot-policy:8181}
+            - {name: SANDBOX_URL, value: http://opspilot-sandbox:8092}
+            # The same name after a restart, so that a pod continues its own changes.
+            - name: SAGA_EXECUTOR_ID
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: AUDIT_ARCHIVE_ENABLED, value: "true"}
+            - {name: AUDIT_STORAGE, value: "gcs"}
+            - {name: AUDIT_BUCKET, value: "<audit_bucket>"}
+            - {name: AUDIT_S3_ENDPOINT, value: "https://storage.googleapis.com"}
+            - {name: AUDIT_S3_REGION, value: "eu-central-1"}
+            - {name: AUDIT_S3_PATH_STYLE, value: "false"}
+            - {name: AUDIT_KEEP_FOR, value: "P2555D"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: DATABASE_PASSWORD}}
+            - name: SERVICE_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: SERVICE_CLIENT_SECRET}}
+            - name: COMMAND_PRIVATE_KEY
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: COMMAND_PRIVATE_KEY}}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: "2"
+              memory: 1Gi
+            requests:
+              cpu: 250m
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: opspilot/templates/services.yaml
+# Makes the Kafka topics that are missing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: opspilot-topics-0-2-0
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opspilot
+        app.kubernetes.io/instance: opspilot
+        app.kubernetes.io/component: topics
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: opspilot-0.2.0
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: opspilot-agents
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: topics
+          image: "<registry_url>/opspilot-agents:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.topics"]
+          env:
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            
+            - {name: KAFKA_SASL_MECHANISM, value: "GCP_IAM"}
+            - {name: KAFKA_TOPIC_COPIES, value: "3"}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+
+---
+# Source: opspilot/templates/access.yaml
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: gcp-secret-manager
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  provider:
+    gcpsm:
+      projectID: <project_id>
+
+---
+# Source: opspilot/templates/access.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: opspilot-secrets
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: gcp-secret-manager}
+  target: {name: opspilot-secrets}
+  data:
+    - {secretKey: AGENTS_CLIENT_SECRET, remoteRef: {key: "opspilot-dev-agents-client-secret"}}
+    - {secretKey: ANOMALY_SOURCE_SECRET, remoteRef: {key: "opspilot-dev-anomaly-source-secret"}}
+    - {secretKey: BACKUP_MODEL_KEY, remoteRef: {key: "opspilot-dev-backup-model-key"}}
+    - {secretKey: CLICKHOUSE_PASSWORD, remoteRef: {key: "opspilot-dev-clickhouse-password"}}
+    - {secretKey: CLICKHOUSE_READER_PASSWORD, remoteRef: {key: "opspilot-dev-clickhouse-reader-password"}}
+    - {secretKey: COMMAND_PRIVATE_KEY, remoteRef: {key: "opspilot-dev-command-private-key"}}
+    - {secretKey: DATABASE_PASSWORD, remoteRef: {key: "opspilot-dev-database-password"}}
+    - {secretKey: DATABRICKS_CLIENT_SECRET, remoteRef: {key: "opspilot-dev-databricks-client-secret"}}
+    - {secretKey: MONITORING_SOURCE_SECRET, remoteRef: {key: "opspilot-dev-monitoring-source-secret"}}
+    - {secretKey: NEO4J_PASSWORD, remoteRef: {key: "opspilot-dev-neo4j-password"}}
+    - {secretKey: PRIMARY_MODEL_KEY, remoteRef: {key: "opspilot-dev-primary-model-key"}}
+    - {secretKey: SERVICE_CLIENT_SECRET, remoteRef: {key: "opspilot-dev-service-client-secret"}}
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: opspilot
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  addresses:
+    - type: NamedAddress
+      value: <public_static_ip_name>
+  listeners:
+    - name: https
+      hostname: "opspilot.example.com"
+      port: 443
+      protocol: HTTPS
+      tls: {mode: Terminate, certificateRefs: [{kind: Secret, name: opspilot-tls}]}
+
+---
+# Source: opspilot/templates/network.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: opspilot
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  hostnames: ["opspilot.example.com"]
+  parentRefs: [{name: opspilot}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs: [{name: opspilot-gateway, port: 8080}]
+      timeouts: {request: 60s}
+
+---
+# Source: opspilot/templates/network.yaml
+# For the Prometheus Operator: the same rules as in Docker Compose.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: opspilot
+  labels:
+    app.kubernetes.io/name: opspilot
+    app.kubernetes.io/instance: opspilot
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: opspilot-0.2.0
+spec:
+  # Author: Animesh Kumar Dubey
+  # Critical alerts are mailed at once, warnings are grouped (infra/observability/alertmanager.yml).
+  # A breaker tries again every few seconds, so "open in the last minute" keeps its alert from flickering.
+  # absent() can only watch a name it is given, so a new service needs its own line in ServiceDown. The alert
+  # is itself a series with the job's name, so ALERTS is left out, or it would end the alert at once.
+  groups:
+    - name: opspilot-incidents
+      rules:
+        - alert: AgentBreakerOpen
+          expr: max(opspilot_agents_resting) == 1
+          labels: {severity: warning}
+          annotations:
+            summary: "The agents do not answer, so new incidents go to people at once"
+            action: "Tell the people on call. Check the investigator, the tools and the AI gateway."
+        - alert: ModelBreakerOpen
+          expr: min(max_over_time(opspilot_breaker_open{of=~"agent-.*"}[1m])) == 1
+          labels: {severity: warning}
+          annotations:
+            summary: "No language model answers the agents"
+            action: "Incidents go to people meanwhile. Check the AI gateway and the providers."
+        - alert: IncidentsWait
+          expr: max(opspilot_incidents_need_person) > 0
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $value }} incidents wait for a person"
+            action: "The agents were not sure enough. Open them in the console and take one."
+        - alert: AlertsRefused
+          expr: >-
+            sum(rate(http_server_requests_milliseconds_count{job="opspilot-gateway", method="POST", status=~"5.."}[1m])) > 1
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "The platform does not take alerts, or what people do"
+            action: "Senders repeat them, but incidents open late. Check the OpsPilot API and its database."
+    - name: opspilot-changes
+      rules:
+        - alert: UndoFailed
+          expr: sum(increase(opspilot_changes_finished_total{status="NEEDS_PERSON"}[10m])) > 0
+          labels: {severity: critical}
+          annotations:
+            summary: "A change is in an unknown state and could not be undone"
+            action: "Open it in the console, look at the service itself and put it right by hand. Its incident stays open until a person closes it."
+        - alert: ChangeRolledBack
+          expr: sum(increase(opspilot_changes_finished_total{status="UNDONE"}[10m])) > 0
+          labels: {severity: warning}
+          annotations:
+            summary: "A change did not help and was undone"
+            action: "The service is as it was before. Look for another cause."
+        - alert: SandboxBreakerOpen
+          expr: max(max_over_time(resilience4j_circuitbreaker_state{name=~"sandbox-.*", state="open"}[1m])) == 1
+          labels: {severity: warning}
+          annotations:
+            summary: "The sandbox does not answer, so changes wait"
+            action: "Nothing runs without a simulation. Check the sandbox."
+        - alert: PolicyBreakerOpen
+          expr: max(max_over_time(resilience4j_circuitbreaker_state{name="policy", state="open"}[1m])) == 1
+          labels: {severity: critical}
+          annotations:
+            summary: "The policy service does not answer, so every change is refused"
+            action: "No answer counts as a no. Check the policy service."
+        - alert: AuditTrailBroken
+          expr: max(opspilot_audit_broken) > 0
+          labels: {severity: critical}
+          annotations:
+            summary: "The audit trail of {{ $value }} companies does not fit together"
+            action: "Somebody changed or removed an entry in the database. Compare it with the locked files."
+        - alert: AuditNotArchived
+          expr: max(opspilot_audit_unarchived_seconds) > 1800
+          labels: {severity: warning}
+          annotations:
+            summary: "Audit entries have waited {{ $value | humanizeDuration }} for their locked file"
+            action: "They are safe in the database. Check the object storage and the permission to write with a lock."
+    - name: opspilot-services
+      rules:
+        - alert: ServiceDown
+          expr: >-
+            absent({job="opspilot-gateway", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-api", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-agents", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-tools", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-telemetry", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-catalog", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-investigations", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-history", __name__!~"ALERTS.*"})
+            or absent({job="opspilot-anomalies", __name__!~"ALERTS.*"})
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $labels.job }} has stopped sending metrics"
+            action: "Investigations and changes continue where they were after a restart. Check the pod and its last log lines."
+        - alert: WorkerStuck
+          expr: max by (of) (opspilot_worker_idle_seconds) > 120
+          labels: {severity: warning}
+          annotations:
+            summary: "The worker {{ $labels.of }} has not finished a round for {{ $value | humanizeDuration }}"
+            action: "Its messages wait in Kafka. Its log says what it waits for."
+        - alert: OutboxNotDraining
+          expr: max(opspilot_outbox_oldest_seconds) > 60
+          labels: {severity: warning}
+          annotations:
+            summary: "The oldest event has waited {{ $value | humanizeDuration }} for Kafka"
+            action: "Work goes on and nothing is lost. Check Kafka."
+        - alert: MessagesUnusable
+          expr: >-
+            sum(increase(opspilot_dead_letters_total[10m])) > 0
+            or sum(increase(opspilot_worker_messages_total{result="dead"}[10m])) > 0
+          labels: {severity: warning}
+          annotations:
+            summary: "Messages arrived that no service can use"
+            action: "They are in the topic opspilot.dead-letter. Look at the first one, and tell the system that sent it."
+        - alert: RateLimitsOff
+          expr: min(gateway_rate_limiter_up) == 0
+          for: 15s
+          labels: {severity: warning}
+          annotations:
+            summary: "The gateway cannot reach Redis, so rate limits are off"
+            action: "Requests still pass. Check Redis."
+        - alert: SlowApi
+          expr: >-
+            histogram_quantile(0.95, sum by (le) (rate(
+            http_server_requests_milliseconds_bucket{job="opspilot-gateway"}[5m]))) > 1500
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "One in twenty requests takes longer than {{ $value | humanize }} ms"
+            action: "Compare the services on the dashboard, then open a slow trace."
+    - name: opspilot-history
+      rules:
+        - alert: LakehouseBreakerOpen
+          expr: max(max_over_time(opspilot_breaker_open{of="lakehouse"}[1m])) == 1
+          labels: {severity: warning}
+          annotations:
+            summary: "The lakehouse does not answer"
+            action: "Reports are not available. Incidents and changes do not need it."

@@ -86,6 +86,10 @@ class BackgroundTest extends Platform {
         return sql.sql("SELECT count(*) FROM investigation WHERE incident_id = ?").param(incident).query(Long.class).single();
     }
 
+    private void everythingIsSent() throws Exception {
+        eventually(() -> sql.sql("SELECT count(*) FROM outbox_event WHERE status = 'PENDING'").query(Long.class).single() == 0);
+    }
+
     @Test
     void theClockEndsInvestigationsAndClosesQuietIncidents() throws Exception {
         Instant since = clock.instant();
@@ -94,10 +98,10 @@ class BackgroundTest extends Platform {
         fires("shop", "SlowResponses", since);
         clock.ahead(Duration.ofSeconds(21));
         eventually(() -> runsOf(id) == 1);
-        assertThat(sql.sql("SELECT payload FROM outbox_event WHERE event_type = 'incident.investigate' ORDER BY created_at DESC LIMIT 1")
-                .query(String.class).single()).contains("HighErrorRate").contains("SlowResponses");
+        assertThat(sql.sql("SELECT payload FROM outbox_event WHERE event_type = 'incident.investigate' AND event_key = ?")
+                .param(id.toString()).query(String.class).single()).contains("HighErrorRate").contains("SlowResponses");
         ends("shop", "SlowResponses", since);
-        eventually(() -> sql.sql("SELECT count(*) FROM outbox_event WHERE status = 'PENDING'").query(Long.class).single() == 0);
+        everythingIsSent();
         clock.ahead(Duration.ofMinutes(4));
         eventually(() -> stateOf(id).equals("NEEDS_PERSON"));
         eventually(() -> meters.get("opspilot.incidents.need.person").gauge().value() == 1);
@@ -107,6 +111,18 @@ class BackgroundTest extends Platform {
         clock.ahead(Duration.ZERO);
         eventually(() -> METRICS.stream().anyMatch(body -> body.contains("opspilot.incidents.need.person")
                 && body.contains("resilience4j.circuitbreaker.state") && body.contains("opspilot.dead.letters")));
+    }
+
+    @Test
+    void nobodyWaitsForAgentsThatRest() throws Exception {
+        for (int n = 1; !investigations.resting(); n++) {
+            UUID id = fires("b" + n, "HighErrorRate");
+            clock.ahead(Duration.ofSeconds(21L * n));
+            eventually(() -> runsOf(id) == 1);
+            investigations.failed(run(id), "no model");
+        }
+        assertThat(stateOf(fires("elsewhere", "HighErrorRate"))).isEqualTo("NEEDS_PERSON");
+        everythingIsSent(); // before the clock goes back
     }
 
     @Test

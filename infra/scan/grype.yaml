@@ -1,0 +1,10 @@
+# Author: Animesh Kumar Dubey
+# The build fails on a high or critical weakness that already has a fix. A finding may be accepted for
+# a while here, always with a reason and a last day, for example:
+#
+#   # reason: only the unused SMTP client is affected
+#   # until: 2027-01-31
+#   - vulnerability: CVE-2026-0000
+only-fixed: true
+fail-on-severity: high
+ignore: []

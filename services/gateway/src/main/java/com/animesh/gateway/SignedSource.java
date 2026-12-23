@@ -13,6 +13,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
@@ -40,7 +41,7 @@ public class SignedSource extends AbstractGatewayFilterFactory<Object> {
 
     /** @param sources the secret of each source by its name */
     @ConfigurationProperties("gateway.signed")
-    public record Settings(Duration within, Map<String, String> sources) {
+    public record Settings(Duration within, @DefaultValue Map<String, String> sources) {
     }
 
     @Autowired

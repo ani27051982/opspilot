@@ -1,15 +1,15 @@
 <!-- Author: Animesh Kumar Dubey -->
 
-# AZURE deployment
+# OpsPilot on Azure
 
-This deployment variant follows the [project architecture](../../docs/architecture/azure.png).
+![What Terraform and the chart make](../../docs/architecture/deployment-azure.png)
 
-## Cloud service mapping
+AKS, a virtual network with NAT, Event Hubs with its Kafka endpoint, Azure Database for PostgreSQL, Azure Managed Redis, Blob Storage with immutable versions, Key Vault and Container Registry. The pods sign in with workload identity.
 
-AKS, VNet, App Gateway/WAF, Event Hubs Kafka API, Azure Database for PostgreSQL, Azure Cache for Redis, ADLS/Blob, Azure OpenAI, Key Vault, Azure Monitor/App Insights; isolated AKS sandbox.
+- [terraform/](terraform): the cloud's own parts
+- [helm/values.yaml](helm/values.yaml): the settings of the [chart](../chart) for this cloud
+- [kubernetes/](kubernetes/opspilot.yaml): the manifests that the chart makes from them
 
-The directories below are the infrastructure-as-code and Kubernetes deployment boundaries for this cloud. They are being implemented and validated in stages; do not apply unreviewed configuration to a real account.
-
-- [Terraform](terraform/README.md)
-- [Kubernetes](kubernetes/README.md)
-- [Helm](helm/README.md)
+The steps are in [clouds/README.md](../README.md). CI validates everything here on each push. It has not been
+applied to a real account. [The target picture](../../docs/architecture/azure.png) shows more than this;
+[the design](../../docs/design.md#what-is-not-in-it) says what is missing.

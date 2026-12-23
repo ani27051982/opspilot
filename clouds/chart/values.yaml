@@ -1,0 +1,186 @@
+# Author: Animesh Kumar Dubey
+# Default values. This file never holds real secrets. PostgreSQL with pgvector, Redis, Kafka, ClickHouse,
+# Neo4j, object storage, Databricks, the OIDC provider (Keycloak) and the OpenTelemetry Collector are
+# outside this chart: point the addresses at them. The collector also has to bring the telemetry of the
+# watched services to Kafka, as the pipelines ".../estate" in infra/observability/otel-collector.yaml do.
+fullnameOverride: ""
+imagePullSecrets: []
+
+# One Kubernetes Secret with these keys:
+#   DATABASE_PASSWORD          - PostgreSQL. It becomes part of an address, so store it URL-encoded.
+#   CLICKHOUSE_PASSWORD, CLICKHOUSE_READER_PASSWORD  - the same goes for these two
+#   NEO4J_PASSWORD
+#   SERVICE_CLIENT_SECRET      - the API's own account in Keycloak (client opspilot-api)
+#   AGENTS_CLIENT_SECRET       - the agents' account in Keycloak (client opspilot-agents)
+#   COMMAND_PRIVATE_KEY        - signs commands. "python -m app.signing" in services/sandbox makes the pair.
+#   ANOMALY_SOURCE_SECRET      - signs the alerts of the anomaly model
+#   one for each entry of "sources", and the keys of the two model providers
+#   and only where the values below say so: REDIS_URL, PINECONE_API_KEY, DATABRICKS_CLIENT_SECRET,
+#   KAFKA_SASL_USERNAME, KAFKA_SASL_PASSWORD, KAFKA_SASL_JAAS_CONFIG, AWS_ACCESS_KEY_ID,
+#   AWS_SECRET_ACCESS_KEY
+secrets:
+  existingSecret: ""      # empty: "<release>-secrets"
+  create: false           # makes the Secret from the values below. Only for a cluster on your own machine.
+  values: {}
+
+config:
+  database: {host: postgres, port: 5432, name: opspilot, user: opspilot, sslMode: prefer, poolSize: 20}
+  redis:
+    url: redis://redis:6379/0
+    fromSecret: false     # the whole address, when it holds a password
+  kafka:
+    bootstrapServers: kafka:9092
+    securityProtocol: PLAINTEXT      # or SASL_SSL
+    mechanism: PLAIN                 # or AWS_MSK_IAM, GCP_IAM, or PLAIN with the user in the Secret
+    topicCopies: 1                   # 3 on a cluster of brokers
+  # The reader may change nothing: infra/clickhouse/reader.xml shows the grants.
+  clickhouse: {protocol: http, host: clickhouse, port: 8123, name: opspilot, user: opspilot, reader: reader}
+  neo4j: {url: "bolt://neo4j:7687", user: neo4j}
+  # The long history. Without a host it is a folder on a volume, which works on one node only.
+  lakehouse: {host: "", httpPath: "", table: opspilot.history.events, clientId: ""}
+  oidc:
+    issuerUri: http://localhost:8084/realms/opspilot   # must equal the "iss" of the tokens
+    internalUri: ""                  # the same realm from inside the cluster, when that differs
+    publicUrl: http://localhost:8084 # where browsers sign in
+  audit:
+    enabled: true
+    storage: s3                      # s3, gcs or azure
+    bucket: opspilot-audit
+    endpoint: ""                     # empty for Amazon S3
+    region: eu-central-1
+    pathStyle: false
+    keepFor: P2555D
+    keysFromSecret: false            # false: the pod's own cloud identity
+  vectorStore: {kind: pgvector, pineconeIndex: ""}     # or pinecone
+  otelEndpoint: ""                   # e.g. http://otel-collector:4318. Empty: no traces, metrics or logs.
+
+# The companies whose services the anomaly model watches.
+tenants: [northwind]
+# Who may send alerts, incidents' news and deployments, for which company, and the key of its secret:
+#   monitoring: {tenant: northwind, secretKey: MONITORING_SOURCE_SECRET}
+sources: {}
+
+# Where changes are carried out. The API signs each command, and the sandbox checks it with the public key.
+sandbox:
+  publicKey: ""
+  # Deployments with the label opspilot.dev/sandbox=true in this namespace can be changed, and nothing else.
+  # Empty: made-up services that break by themselves. They need an entry "estate" in sources.
+  namespace: opspilot-sandbox
+  createNamespace: true
+  telemetryUrl: ""                   # for the made-up services: the collector's port for watched services
+  faultEverySeconds: 600
+
+# The language models behind the AI gateway: any provider with an address like OpenAI's. The agents ask the
+# second one when the first does not answer.
+models:
+  primary: {host: api.openai.com, path: /v1, model: gpt-4o-mini, secretKey: OPENAI_API_KEY}
+  backup: {host: api.openai.com, path: /v1, model: gpt-4.1-mini, secretKey: OPENAI_API_KEY}
+  tokensPerTenantHour: 200000
+  standIn: false                     # a scripted stand-in without any key, to try the platform
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: ["ALL"]}
+
+# <registry>/<name>:<tag>, the same tag for all of them. Empty tag: the version of the chart.
+images:
+  registry: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+  policy: openpolicyagent/opa:1.23.3
+  aiGateway: envoyproxy/ai-gateway-cli:v1.3.0
+
+# Three accounts: only the API may write audit files, and only the sandbox may change deployments. The
+# clouds bind their identities to them.
+serviceAccounts:
+  api: {name: opspilot-api, annotations: {}, podLabels: {}}
+  agents: {name: opspilot-agents, annotations: {}, podLabels: {}}
+  sandbox: {name: opspilot-sandbox, annotations: {}, podLabels: {}}
+
+limits:
+  source: {rate: 100, burst: 200}    # a second, for each system that sends events
+  user: {rate: 20, burst: 40}
+  address: {rate: 500, burst: 1000}
+trustedProxies: 1                    # how many proxies in front of the gateway add to X-Forwarded-For
+
+# replicas, resources, autoscaling {min, max, cpu}, extraEnv, nodeSelector, tolerations.
+components:
+  gateway:
+    replicas: 1
+    resources:
+      requests: {cpu: 200m, memory: 384Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  opspilot-api:
+    replicas: 1
+    resources:
+      requests: {cpu: 250m, memory: 640Mi}
+      limits: {cpu: "2", memory: 1Gi}
+  console:
+    replicas: 1
+    resources:
+      requests: {cpu: 20m, memory: 32Mi}
+      limits: {cpu: 250m, memory: 128Mi}
+  agent-service:
+    replicas: 1
+    resources: &agents
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  tools: {replicas: 1, resources: *agents}
+  # More pods than partitions (3) add nothing.
+  telemetry-worker: {replicas: 1, resources: *agents}
+  catalog-worker: {replicas: 1, resources: *agents}
+  investigator: {replicas: 1, resources: *agents}
+  history-worker: {replicas: 1, resources: *agents}
+  # Two would send every alert of the model twice. The platform would notice, but it helps nobody.
+  anomaly-watcher: {replicas: 1, resources: *agents}
+  policy:
+    replicas: 1
+    resources:
+      requests: {cpu: 20m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+  ai-gateway:
+    replicas: 1
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 512Mi}
+  sandbox:
+    replicas: 1                      # always one: it remembers what it has carried out
+    resources:
+      requests: {cpu: 50m, memory: 96Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+
+# A Gateway and an HTTPRoute (Kubernetes Gateway API) that lead to the API gateway.
+publicRoute:
+  enabled: false
+  host: opspilot.example.com
+  gatewayClassName: ""
+  annotations: {}
+  addresses: []
+  tlsSecret: opspilot-tls            # empty: plain HTTP
+
+# Alert rules for the Prometheus Operator. Its Prometheus must read the collector's metrics.
+monitoring: {enabled: false, labels: {}}
+
+networkPolicy:
+  enabled: true
+  # Who may reach the API gateway, such as the namespace of the load balancer's proxy.
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
+  # Who may read the metrics of the AI gateway, such as the namespace of Prometheus.
+  metricsFrom: []
+
+# Fills the Secret from the cloud's secret store, through the External Secrets Operator.
+externalSecrets:
+  enabled: false
+  store: ""
+  provider: {}                       # spec.provider of the store
+  prefix: ""                         # in front of each name below, e.g. opspilot/dev/
+  names: {}                          # key in the Secret: name in the store

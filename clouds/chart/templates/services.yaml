@@ -1,0 +1,75 @@
+{{/* Author: Animesh Kumar Dubey */}}
+{{- $probe := dict "alive" "/actuator/health/liveness" "ready" "/actuator/health/readiness" "port" "management" }}
+{{- $python := dict "alive" "/health" "ready" "/health" "port" "http" }}
+# The only door from outside: the console and the API share its address.
+{{ include "opspilot.workload" (dict "root" $ "component" "gateway" "image" "opspilot-gateway"
+  "env" (include "opspilot.env.gateway" $) "ports" (dict "http" 8080 "management" 9080) "probe" $probe) }}
+---
+{{ include "opspilot.workload" (dict "root" $ "component" "opspilot-api" "image" "opspilot-api" "account" "api" "stable" true
+  "env" (include "opspilot.env.opspilot-api" $) "ports" (dict "http" 8080) "probe" (merge (dict "port" "http") $probe)) }}
+---
+{{ include "opspilot.workload" (dict "root" $ "component" "console" "image" "opspilot-console" "user" 101
+  "env" (include "opspilot.env.console" $) "ports" (dict "http" 8080) "probe" $python
+  "volumes" (list (dict "name" "conf" "emptyDir" dict)) "mounts" (list (dict "name" "conf" "mountPath" "/etc/nginx/conf.d"))) }}
+{{- /* Without Databricks the long history is a folder that two parts share. */}}
+{{- $folder := not .Values.config.lakehouse.host }}
+{{- $volumes := ternary (list (dict "name" "lakehouse" "persistentVolumeClaim" (dict "claimName" (printf "%s-lakehouse" (include "opspilot.name" $))))) list $folder }}
+{{- $mounts := ternary (list (dict "name" "lakehouse" "mountPath" "/data")) list $folder }}
+---
+{{ include "opspilot.workload" (dict "root" $ "component" "agent-service" "image" "opspilot-agents" "account" "agents"
+  "env" (include "opspilot.env.agents" (dict "root" $ "part" "agent-service")) "ports" (dict "http" 8000) "probe" $python
+  "volumes" $volumes "mounts" $mounts) }}
+---
+# The tools of the agents. They can only read.
+{{ include "opspilot.workload" (dict "root" $ "component" "tools" "image" "opspilot-agents" "account" "agents"
+  "command" (list "uvicorn" "--factory" "app.tools:create_app" "--host" "0.0.0.0" "--port" "8000" "--no-access-log")
+  "env" (include "opspilot.env.agents" (dict "root" $ "part" "tools")) "ports" (dict "http" 8000) "probe" $python) }}
+{{- range $name, $job := dict "telemetry-worker" "telemetry" "catalog-worker" "catalog" "investigator" "investigations" "history-worker" "history" "anomaly-watcher" "anomalies" }}
+---
+{{ include "opspilot.workload" (dict "root" $ "component" $name "image" "opspilot-agents" "account" "agents"
+  "command" (list "python" "-m" "app.worker" $job) "env" (include "opspilot.env.agents" (dict "root" $ "part" $name))
+  "volumes" (ternary $volumes list (eq $job "history")) "mounts" (ternary $mounts list (eq $job "history"))) }}
+{{- end }}
+{{- if $folder }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "suffix" "lakehouse") | nindent 2 }}
+spec:
+  # Both pods have to run on the same node, so this is for one machine. Clouds use Databricks.
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+{{- end }}
+---
+# Makes the Kafka topics that are missing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "suffix" (printf "topics-%s" (.Chart.Version | replace "." "-"))) | nindent 2 }}
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        {{- include "opspilot.labels" (dict "root" $ "component" "topics") | nindent 8 }}
+        {{- with .Values.serviceAccounts.agents.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ .Values.serviceAccounts.agents.name }}
+      {{- include "opspilot.pod" (dict "root" $ "spec" dict) | nindent 6 }}
+      containers:
+        - name: topics
+          {{- include "opspilot.image" (dict "root" $ "image" "opspilot-agents") | nindent 10 }}
+          command: ["python", "-m", "app.topics"]
+          env:
+            {{- include "opspilot.env.kafka" $ | trim | nindent 12 }}
+            {{- include "opspilot.env.kafkaPython" $ | nindent 12 }}
+            - {name: KAFKA_TOPIC_COPIES, value: {{ .Values.config.kafka.topicCopies | quote }}}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}

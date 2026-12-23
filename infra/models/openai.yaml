@@ -48,7 +48,7 @@ apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIServiceBackend
 metadata: {name: primary, namespace: default}
 spec:
-  schema: {name: OpenAI, prefix: /v1}
+  schema: {name: OpenAI, prefix: "${PRIMARY_PATH}"}
   backendRef: {name: primary, kind: Backend, group: gateway.envoyproxy.io}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -82,7 +82,7 @@ apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIServiceBackend
 metadata: {name: backup, namespace: default}
 spec:
-  schema: {name: OpenAI, prefix: /v1}
+  schema: {name: OpenAI, prefix: "${BACKUP_PATH}"}
   backendRef: {name: backup, kind: Backend, group: gateway.envoyproxy.io}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1

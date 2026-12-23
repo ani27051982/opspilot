@@ -1,0 +1,50 @@
+{{/* Author: Animesh Kumar Dubey */}}
+{{- $namespace := .Values.sandbox.namespace }}
+{{- $claim := printf "%s-sandbox" (include "opspilot.name" $) }}
+# Carries out approved changes. It has the public half of the command key, and remembers every command, so
+# there is one pod with a volume.
+{{ include "opspilot.workload" (dict "root" $ "component" "sandbox" "image" "opspilot-sandbox" "account" "sandbox" "single" true
+  "token" (ne $namespace "") "env" (include "opspilot.env.sandbox" $) "ports" (dict "http" 8092)
+  "probe" (dict "alive" "/health" "ready" "/health" "port" "http")
+  "volumes" (list (dict "name" "data" "persistentVolumeClaim" (dict "claimName" $claim)))
+  "mounts" (list (dict "name" "data" "mountPath" "/data"))) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "component" "sandbox") | nindent 2 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+{{- if $namespace }}
+{{- if .Values.sandbox.createNamespace }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $namespace }}
+  labels:
+    {{- include "opspilot.labels" (dict "root" $) | nindent 4 }}
+{{- end }}
+---
+# All that a change can ever touch: the deployments of this one namespace, and of these only to change
+# them, never to make or remove one.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "component" "sandbox") | nindent 2 }}
+  namespace: {{ $namespace }}
+rules:
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, patch]}
+  - {apiGroups: [apps], resources: [replicasets], verbs: [list]}
+  - {apiGroups: [""], resources: [pods], verbs: [list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "component" "sandbox") | nindent 2 }}
+  namespace: {{ $namespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $claim }}}
+subjects:
+  - {kind: ServiceAccount, name: {{ .Values.serviceAccounts.sandbox.name }}, namespace: {{ .Release.Namespace }}}
+{{- end }}

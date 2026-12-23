@@ -1,0 +1,30 @@
+# Author: Animesh Kumar Dubey
+# Copy to terraform.tfvars and adjust. It holds no secrets: every password is generated and
+# stored in Key Vault.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+project_name    = "opspilot"
+environment     = "dev"
+location        = "westeurope"
+
+# Your public IP range, e.g. ["203.0.113.10/32"]. Empty leaves the AKS API reachable from anywhere.
+api_server_authorized_ip_ranges = []
+
+kubernetes_version    = "1.37"
+aks_sku_tier          = "Free"
+system_node_vm_size   = "Standard_D4s_v5"
+system_node_min_count = 2
+system_node_max_count = 4
+
+postgres_version  = "17"
+postgres_sku_name = "B_Standard_B2s"
+redis_sku_name    = "Balanced_B0"
+eventhubs_sku     = "Standard"
+
+# Production hardening: resource-group delete lock and Key Vault purge protection.
+geo_redundant       = false
+deletion_protection = false
+
+tags = {
+  owner = "animesh"
+}

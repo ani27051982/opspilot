@@ -116,11 +116,8 @@ dbos:
     schema: dbos
 opspilot:
   background: true
-  # Every system that sends events has a name, a company and a secret of its own. The demo company's
-  # sources are set here; a real deployment gives its own list in SPRING_APPLICATION_JSON.
-  sources:
-    estate: {tenant: northwind, secret: "${ESTATE_SECRET:local-estate-secret}"}
-    anomaly-model-northwind: {tenant: northwind, secret: "${ANOMALY_SOURCE_SECRET:local-anomaly-secret}"}
+  # Every system that sends events has a name, a company and a secret of its own. The list comes in
+  # SPRING_APPLICATION_JSON as "sources", and the gateway gets the same one. Without it nobody can send any.
   alerts:
     signed-within: PT5M
     group-within: ${ALERT_GROUP_WITHIN:PT10M}

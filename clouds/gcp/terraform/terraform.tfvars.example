@@ -1,0 +1,30 @@
+# Author: Animesh Kumar Dubey
+# Copy to terraform.tfvars and adjust. It holds no secrets: every password is generated and
+# stored in Secret Manager.
+
+project_id   = "your-project-id"
+project_name = "opspilot"
+environment  = "dev"
+region       = "europe-west4"
+
+# Your public IP range, e.g. ["203.0.113.10/32"]. Empty leaves the GKE API reachable from anywhere.
+master_authorized_cidrs = []
+
+release_channel       = "REGULAR"
+system_machine_type   = "e2-standard-4"
+node_zones            = ["europe-west4-a", "europe-west4-b"]
+system_node_min_count = 1
+system_node_max_count = 3
+
+postgres_version = "17"
+db_tier          = "db-custom-1-3840"
+
+# Production hardening.
+standby_region       = ""     # e.g. "europe-west1"
+audit_location       = ""     # e.g. "EU"
+db_high_availability = false
+deletion_protection  = false
+
+labels = {
+  owner = "animesh"
+}

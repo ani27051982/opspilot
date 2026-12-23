@@ -50,7 +50,7 @@ for attempt in 1 2 3 4 5 6; do
   elif [ "$remote_state" -eq 2 ]; then
     git worktree add --quiet --detach "$WORK/b" HEAD
     (cd "$WORK/b" && git checkout --quiet --orphan "tmp-$BRANCH" && git rm -rq --cached . && git clean -fdxq)
-    printf '# Coverage badges\n\nWritten by CI on every push to the default branch. Do not edit by hand.\n' > "$WORK/b/README.md"
+    printf '# Files for the README\n\nWritten by CI on every push to the default branch. Do not edit by hand.\n' > "$WORK/b/README.md"
   else
     echo "Could not reach origin (attempt $attempt); retrying."
     sleep $((attempt * 5 + RANDOM % 5)); continue
@@ -69,7 +69,7 @@ for attempt in 1 2 3 4 5 6; do
     fi
     # set -e is off inside a subshell on the left of &&, so check each step:
     # a push rejected by a parallel job must fall through to the retry.
-    git commit --quiet --no-gpg-sign -m "Update coverage badges for ${GITHUB_SHA:0:7} [skip ci]" || exit 1
+    git commit --quiet --no-gpg-sign -m "Update files for ${GITHUB_SHA:0:7} [skip ci]" || exit 1
     git push --quiet origin "HEAD:refs/heads/$BRANCH" || exit 1
     echo "Badges published to $BRANCH."
   ) && { git worktree remove --force "$WORK/b"; exit 0; }

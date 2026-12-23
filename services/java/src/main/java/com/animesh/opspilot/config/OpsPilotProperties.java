@@ -6,10 +6,11 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /** Every setting of this service. The values are in application.yml, with a reason where one is needed. */
 @ConfigurationProperties("opspilot")
-public record OpsPilotProperties(Map<String, Source> sources, Alerts alerts, Agents agents, Policy policy,
+public record OpsPilotProperties(@DefaultValue Map<String, Source> sources, Alerts alerts, Agents agents, Policy policy,
         Sandbox sandbox, Changes changes, Outbox outbox, Audit audit) {
 
     /** A system that sends signed events. It belongs to one company. */

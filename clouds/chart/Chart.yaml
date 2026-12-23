@@ -1,0 +1,9 @@
+# Author: Animesh Kumar Dubey
+apiVersion: v2
+name: opspilot
+description: Agents find the cause of an incident, and people approve the change that repairs it.
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+maintainers:
+  - name: Animesh Kumar Dubey

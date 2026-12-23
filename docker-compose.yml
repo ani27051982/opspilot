@@ -178,9 +178,12 @@ services:
     volumes: ["./infra/models/${MODEL_ROUTES:-reference}.yaml:/models.yaml:ro"]
     environment:
       PRIMARY_HOST: ${PRIMARY_HOST:-api.openai.com}
+      # The part of the address before /chat/completions.
+      PRIMARY_PATH: ${PRIMARY_PATH:-/v1}
       PRIMARY_MODEL: ${PRIMARY_MODEL:-gpt-4o-mini}
       PRIMARY_API_KEY: ${OPENAI_API_KEY:-none}
       BACKUP_HOST: ${BACKUP_HOST:-api.openai.com}
+      BACKUP_PATH: ${BACKUP_PATH:-/v1}
       BACKUP_MODEL: ${BACKUP_MODEL:-gpt-4.1-mini}
       BACKUP_API_KEY: ${BACKUP_API_KEY:-${OPENAI_API_KEY:-none}}
     restart: unless-stopped
@@ -293,6 +296,11 @@ services:
       AGENT_SERVICE_CLIENT_REGISTRATION: agent-service
       SERVICE_CLIENT_SECRET: local-service-secret
       POLICY_URL: http://policy:8181
+      # Who may send events, for which company. The gateway has the same list.
+      SPRING_APPLICATION_JSON: >-
+        {"opspilot": {"sources": {
+        "estate": {"tenant": "northwind", "secret": "local-estate-secret"},
+        "anomaly-model-northwind": {"tenant": "northwind", "secret": "local-anomaly-secret"}}}}
       SANDBOX_URL: http://sandbox:8092
       # Only for this machine. "python -m app.signing" in services/sandbox writes a new pair.
       COMMAND_PRIVATE_KEY: MC4CAQAwBQYDK2VwBCIEIG9wc3BpbG90LWxvY2FsLW9ubHktY29tbWFuZC1rZXkh
@@ -344,6 +352,9 @@ services:
       REDIS_URL: redis://redis:6379/0
       OIDC_ISSUER_URI: http://localhost:8084/realms/opspilot
       OIDC_JWK_SET_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/certs
+      SPRING_APPLICATION_JSON: >-
+        {"gateway": {"signed": {"sources": {
+        "estate": "local-estate-secret", "anomaly-model-northwind": "local-anomaly-secret"}}}}
       LIMIT_SOURCE_RATE: ${LIMIT_SOURCE_RATE:-100}
       LIMIT_SOURCE_BURST: ${LIMIT_SOURCE_BURST:-200}
       LIMIT_USER_RATE: ${LIMIT_USER_RATE:-20}

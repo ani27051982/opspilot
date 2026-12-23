@@ -54,7 +54,7 @@ export function App() {
             <i aria-hidden="true">{p.sign}</i><span>{p.name}</span>
           </a>
         ))}
-        <div className="sidebar-footer">Made-up services in a sandbox.<br />Nothing real is changed.</div>
+        <div className="sidebar-footer">Changes run in the sandbox.<br />Nothing else is touched.</div>
       </nav>
       <main className="main-content">
         <header className="topbar">

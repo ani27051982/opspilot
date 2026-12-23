@@ -1,0 +1,19 @@
+{{/* Author: Animesh Kumar Dubey */}}
+OpsPilot {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}" in "{{ .Release.Namespace }}".
+
+The pods read the Secret "{{ include "opspilot.secret" . }}".
+{{- if .Values.secrets.create }} Its values are in the Helm release, so use this only on your own machine.{{ end }}
+{{ if .Values.publicRoute.enabled }}
+Console and API: https://{{ .Values.publicRoute.host }}
+{{- else }}
+Console and API on your machine:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "opspilot.name" . }}-gateway 3000:8080
+{{- end }}
+{{ if .Values.sandbox.namespace }}
+Changes are made in the namespace {{ .Values.sandbox.namespace }}, to deployments with the label opspilot.dev/sandbox=true.
+{{- else }}
+Changes are made to made-up services only. Name a namespace in sandbox.namespace for real deployments.
+{{- end }}
+{{- if .Values.models.standIn }}
+The language model is a scripted stand-in. Set models.standIn to false and name two real ones.
+{{- end }}

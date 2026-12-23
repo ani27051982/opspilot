@@ -1,0 +1,244 @@
+# Author: Animesh Kumar Dubey
+# What the chart expects around it, for a cluster on your own machine. Nothing is kept when a pod goes.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres, labels: {app.kubernetes.io/name: postgres}}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: postgres}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: postgres}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: opspilot}
+            - {name: POSTGRES_USER, value: opspilot}
+            - {name: POSTGRES_PASSWORD, value: ci-only}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "opspilot", "-d", "opspilot", "-h", "127.0.0.1"]}
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, labels: {app.kubernetes.io/name: postgres}}
+spec:
+  selector: {app.kubernetes.io/name: postgres}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: redis, labels: {app.kubernetes.io/name: redis}}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: redis}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: redis}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          ports: [{containerPort: 6379}]
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis, labels: {app.kubernetes.io/name: redis}}
+spec:
+  selector: {app.kubernetes.io/name: redis}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: kafka, labels: {app.kubernetes.io/name: kafka}}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: kafka}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: kafka}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: kafka
+          image: redpandadata/redpanda:v24.3.8
+          args: ["redpanda", "start", "--overprovisioned", "--smp", "1", "--memory", "600M", "--reserve-memory", "0M", "--check=false", "--kafka-addr", "0.0.0.0:9092", "--advertise-kafka-addr", "kafka:9092"]
+          ports: [{containerPort: 9092}]
+          readinessProbe:
+            tcpSocket: {port: 9092}
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kafka, labels: {app.kubernetes.io/name: kafka}}
+spec:
+  selector: {app.kubernetes.io/name: kafka}
+  ports: [{port: 9092, targetPort: 9092}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: archive, labels: {app.kubernetes.io/name: archive}}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: archive}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: archive}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: archive
+          image: chrislusf/seaweedfs:latest
+          args: ["server", "-dir=/data", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=20", "-ip.bind=0.0.0.0"]
+          ports: [{containerPort: 8333}]
+          readinessProbe:
+            tcpSocket: {port: 8333}
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: files, mountPath: /etc/seaweedfs}
+      volumes:
+        - {name: files, configMap: {name: archive-keys}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: archive, labels: {app.kubernetes.io/name: archive}}
+spec:
+  selector: {app.kubernetes.io/name: archive}
+  ports: [{port: 8333, targetPort: 8333}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: keycloak, labels: {app.kubernetes.io/name: keycloak}}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: keycloak}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: keycloak}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: keycloak
+          image: keycloak/keycloak:26.8.4
+          args: ["start-dev", "--http-port=8080", "--hostname=http://localhost:8084", "--import-realm"]
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin}
+            - {name: KC_BOOTSTRAP_ADMIN_PASSWORD, value: ci-only}
+          readinessProbe:
+            httpGet: {path: /realms/opspilot, port: 8080}
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: files, mountPath: /opt/keycloak/data/import}
+      volumes:
+        - {name: files, configMap: {name: opspilot-realm}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: keycloak, labels: {app.kubernetes.io/name: keycloak}}
+spec:
+  selector: {app.kubernetes.io/name: keycloak}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: clickhouse, labels: {app.kubernetes.io/name: clickhouse}}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: clickhouse}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: clickhouse}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:25.8
+          ports: [{containerPort: 8123}]
+          env:
+            - {name: CLICKHOUSE_DB, value: opspilot}
+            - {name: CLICKHOUSE_USER, value: opspilot}
+            - {name: CLICKHOUSE_PASSWORD, value: ci-only}
+            - {name: CLICKHOUSE_READER_PASSWORD, value: ci-only-reader}
+          readinessProbe:
+            httpGet: {path: /ping, port: 8123}
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 1536Mi}
+          volumeMounts:
+            - {name: files, mountPath: /etc/clickhouse-server/users.d/reader.xml, subPath: reader.xml}
+      volumes:
+        - {name: files, configMap: {name: clickhouse-reader}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: clickhouse, labels: {app.kubernetes.io/name: clickhouse}}
+spec:
+  selector: {app.kubernetes.io/name: clickhouse}
+  ports: [{port: 8123, targetPort: 8123}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: neo4j, labels: {app.kubernetes.io/name: neo4j}}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: neo4j}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: neo4j}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: neo4j
+          image: neo4j:5-community
+          ports: [{containerPort: 7687}]
+          env:
+            - {name: NEO4J_AUTH, value: neo4j/ci-only-neo4j}
+            - {name: NEO4J_server_memory_heap_max__size, value: 400m}
+            - {name: NEO4J_server_memory_pagecache_size, value: 64m}
+            - {name: NEO4J_dbms_usage__report_enabled, value: "false"}
+          readinessProbe:
+            httpGet: {path: /, port: 7474}
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: neo4j, labels: {app.kubernetes.io/name: neo4j}}
+spec:
+  selector: {app.kubernetes.io/name: neo4j}
+  ports: [{port: 7687, targetPort: 7687}]

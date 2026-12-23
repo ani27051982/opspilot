@@ -1,15 +1,15 @@
 <!-- Author: Animesh Kumar Dubey -->
 
-# GCP deployment
+# OpsPilot on Google Cloud
 
-This deployment variant follows the [project architecture](../../docs/architecture/gcp.png).
+![What Terraform and the chart make](../../docs/architecture/deployment-gcp.png)
 
-## Cloud service mapping
+GKE with private nodes, Managed Service for Apache Kafka, Cloud SQL for PostgreSQL, Memorystore for Valkey, Cloud Storage with a retention policy, Secret Manager and Artifact Registry. The pods sign in with Workload Identity.
 
-GKE, VPC, Cloud Load Balancing/Armor, Managed Kafka, Cloud SQL PostgreSQL, Memorystore, Cloud Storage, Vertex AI, Secret Manager/KMS, Cloud Monitoring/Trace; isolated GKE sandbox.
+- [terraform/](terraform): the cloud's own parts
+- [helm/values.yaml](helm/values.yaml): the settings of the [chart](../chart) for this cloud
+- [kubernetes/](kubernetes/opspilot.yaml): the manifests that the chart makes from them
 
-The directories below are the infrastructure-as-code and Kubernetes deployment boundaries for this cloud. They are being implemented and validated in stages; do not apply unreviewed configuration to a real account.
-
-- [Terraform](terraform/README.md)
-- [Kubernetes](kubernetes/README.md)
-- [Helm](helm/README.md)
+The steps are in [clouds/README.md](../README.md). CI validates everything here on each push. It has not been
+applied to a real account. [The target picture](../../docs/architecture/gcp.png) shows more than this;
+[the design](../../docs/design.md#what-is-not-in-it) says what is missing.

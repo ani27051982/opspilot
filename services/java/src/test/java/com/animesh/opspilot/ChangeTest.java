@@ -139,6 +139,23 @@ class ChangeTest extends Platform {
     }
 
     @Test
+    void theHistoryAlsoHasWhatIsNoRollback() throws Exception {
+        UUID incident = trouble();
+        Map<String, Object> more = new HashMap<>(ROLLBACK);
+        more.putAll(Map.of("action", "SCALE", "parameters", Map.of("replicas", 4), "reason", "More people than usual"));
+        SANDBOX.healthy = false;
+        UUID id = UUID.fromString(json(ask(incident, more).andExpect(status().isAccepted())).get("id").asString());
+        until(id, "WAITING_APPROVAL");
+        decide("anna", "APPROVER", id, "APPROVE").andExpect(status().isOk());
+        String label = until(id, "UNDONE").get("number").asString();
+        var history = read(ravi(), "/api/v1/service-changes?service=shop");
+        assertThat(history.at("/0/summary").asString()).isEqualTo(label + " was undone");
+        assertThat(history.at("/1/summary").asString()).isEqualTo(label + ": scale {\"replicas\": 4}");
+        assertThat(history.at("/1/kind").asString()).isEqualTo("CONFIG");
+        assertThat(history.at("/1/version").isNull()).isTrue();
+    }
+
+    @Test
     void aLostAnswerCountsAsUnhealthyAndTheCommandIsNeverSentAgain() throws Exception {
         UUID incident = trouble();
         for (String how : List.of("lost", "500")) {

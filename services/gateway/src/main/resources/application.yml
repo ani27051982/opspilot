@@ -117,10 +117,7 @@ spring:
 gateway:
   signed:
     within: PT5M
-    # The demo company's sources. A real deployment gives its own list in SPRING_APPLICATION_JSON.
-    sources:
-      estate: ${ESTATE_SECRET:local-estate-secret}
-      anomaly-model-northwind: ${ANOMALY_SOURCE_SECRET:local-anomaly-secret}
+    # "sources", the name and the secret of every system that sends events, comes in SPRING_APPLICATION_JSON.
   address-limit:
     rate: ${LIMIT_ADDRESS_RATE:500}
     burst: ${LIMIT_ADDRESS_BURST:1000}

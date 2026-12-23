@@ -1,0 +1,13 @@
+# Author: Animesh Kumar Dubey
+# Local Terraform working files. State and plans contain generated passwords: never commit them.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+# Environment-specific inputs (copy them from terraform.tfvars.example).
+terraform.tfvars
+*.auto.tfvars
+# The provider lock file is worth committing once you have run terraform init yourself.

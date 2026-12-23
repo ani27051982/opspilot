@@ -1,0 +1,95 @@
+# Author: Animesh Kumar Dubey
+# Google Kubernetes Engine, made by clouds/gcp/terraform. Replace every <placeholder> with that
+# `terraform output`. Needs in the cluster: External Secrets Operator, a Keycloak and an OpenTelemetry
+# Collector.
+images: {registry: <registry_url>}
+
+config:
+  database: {host: <db_endpoint>, sslMode: require}
+  redis: {url: "redis://<redis_endpoint>/0"}
+  kafka:
+    bootstrapServers: <kafka_bootstrap_servers>
+    securityProtocol: SASL_SSL
+    mechanism: GCP_IAM
+    topicCopies: 3
+  oidc:
+    issuerUri: https://sso.example.com/realms/opspilot
+    internalUri: http://keycloak-service.keycloak.svc.cluster.local:8080/realms/opspilot
+    publicUrl: https://sso.example.com
+  # The bucket locks every new file by itself (audit_keep_days in Terraform).
+  audit: {storage: gcs, bucket: <audit_bucket>, endpoint: https://storage.googleapis.com}
+  # Run on this cloud by their makers: ClickHouse Cloud, Neo4j Aura and Databricks. Their consoles show
+  # these addresses.
+  clickhouse: {protocol: https, host: <clickhouse_host>, port: 8443}
+  neo4j: {url: "neo4j+s://<aura_host>"}
+  lakehouse: {host: <databricks_host>, httpPath: <databricks_http_path>, clientId: <databricks_client_id>}
+  otelEndpoint: http://otel-collector.observability.svc.cluster.local:4318
+
+serviceAccounts:
+  api:
+    annotations: &kafka-name
+      iam.gke.io/gcp-service-account: <workload_service_accounts.opspilot-api>
+      # Managed Kafka wants to see the account as an email address.
+      iam.gke.io/return-principal-id-as-email: "true"
+  agents:
+    annotations:
+      <<: *kafka-name
+      iam.gke.io/gcp-service-account: <workload_service_accounts.opspilot-agents>
+
+externalSecrets:
+  enabled: true
+  store: gcp-secret-manager
+  provider: {gcpsm: {projectID: <project_id>}}
+  prefix: opspilot-dev-
+  names:
+    DATABASE_PASSWORD: database-password
+    CLICKHOUSE_PASSWORD: clickhouse-password
+    CLICKHOUSE_READER_PASSWORD: clickhouse-reader-password
+    NEO4J_PASSWORD: neo4j-password
+    DATABRICKS_CLIENT_SECRET: databricks-client-secret
+    SERVICE_CLIENT_SECRET: service-client-secret
+    AGENTS_CLIENT_SECRET: agents-client-secret
+    COMMAND_PRIVATE_KEY: command-private-key
+    ANOMALY_SOURCE_SECRET: anomaly-source-secret
+    MONITORING_SOURCE_SECRET: monitoring-source-secret
+    PRIMARY_MODEL_KEY: primary-model-key
+    BACKUP_MODEL_KEY: backup-model-key
+
+# Gemini models, through their address for OpenAI clients.
+models:
+  primary: {host: generativelanguage.googleapis.com, path: /v1beta/openai, model: gemini-2.5-flash, secretKey: PRIMARY_MODEL_KEY}
+  backup: {host: generativelanguage.googleapis.com, path: /v1beta/openai, model: gemini-2.5-flash-lite, secretKey: BACKUP_MODEL_KEY}
+
+sources:
+  monitoring: {tenant: northwind, secretKey: MONITORING_SOURCE_SECRET}
+sandbox:
+  publicKey: <command_public_key>
+
+components:
+  gateway:
+    autoscaling: {min: 2, max: 6}
+  opspilot-api:
+    replicas: 2
+  console:
+    replicas: 2
+  agent-service:
+    autoscaling: {min: 2, max: 6}
+  tools: {replicas: 2}
+  telemetry-worker: {replicas: 3}
+  investigator: {replicas: 2}
+  policy: {replicas: 2}
+  ai-gateway: {replicas: 2}
+
+publicRoute:
+  enabled: true
+  gatewayClassName: gke-l7-global-external-managed
+  addresses: [{type: NamedAddress, value: <public_static_ip_name>}]
+
+monitoring: {enabled: true}
+networkPolicy:
+  ingressFrom:
+    - ipBlock: {cidr: 35.191.0.0/16}  # Google's load balancers and health checks
+    - ipBlock: {cidr: 130.211.0.0/22}
+  metricsFrom:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: observability}

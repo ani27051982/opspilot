@@ -1,0 +1,113 @@
+{{/* Author: Animesh Kumar Dubey */}}
+{{- if .Values.networkPolicy.enabled }}
+# Nothing may reach these pods, except what the policies below allow.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "suffix" "closed") | nindent 2 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "opspilot.selector" (dict "root" $) | nindent 6 }}
+  policyTypes: [Ingress]
+{{- /* Who may call whom. */}}
+{{- $doors := list (dict "to" "gateway" "port" 8080)
+  (dict "to" "opspilot-api" "port" 8080 "from" (list "gateway"))
+  (dict "to" "console" "port" 8080 "from" (list "gateway"))
+  (dict "to" "agent-service" "port" 8000 "from" (list "opspilot-api"))
+  (dict "to" "tools" "port" 8000 "from" (list "investigator"))
+  (dict "to" "ai-gateway" "port" 1975 "from" (list "investigator"))
+  (dict "to" "reference-model" "port" 8000 "from" (list "ai-gateway") "off" (not .Values.models.standIn))
+  (dict "to" "policy" "port" 8181 "from" (list "opspilot-api"))
+  (dict "to" "sandbox" "port" 8092 "from" (list "opspilot-api")) }}
+{{- range $door := $doors }}
+{{- if not $door.off }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "component" $door.to) | nindent 2 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "opspilot.selector" (dict "root" $ "component" $door.to) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- if $door.from }}
+        {{- range $door.from }}
+        - podSelector:
+            matchLabels:
+              {{- include "opspilot.selector" (dict "root" $ "component" .) | nindent 14 }}
+        {{- end }}
+        {{- else }}
+        {{- toYaml $.Values.networkPolicy.ingressFrom | nindent 8 }}
+        {{- range list "anomaly-watcher" "sandbox" }}
+        - podSelector:
+            matchLabels:
+              {{- include "opspilot.selector" (dict "root" $ "component" .) | nindent 14 }}
+        {{- end }}
+        {{- end }}
+      ports: [{protocol: TCP, port: {{ $door.port }}}]
+    {{- if and (eq $door.to "ai-gateway") $.Values.networkPolicy.metricsFrom }}
+    - from:
+        {{- toYaml $.Values.networkPolicy.metricsFrom | nindent 8 }}
+      ports: [{protocol: TCP, port: 1064}]
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- with .Values.publicRoute }}
+{{- if .enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $) | nindent 2 }}
+  {{- with .annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  gatewayClassName: {{ required "publicRoute.gatewayClassName is needed" .gatewayClassName }}
+  {{- with .addresses }}
+  addresses:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  listeners:
+    {{- if .tlsSecret }}
+    - name: https
+      hostname: {{ .host | quote }}
+      port: 443
+      protocol: HTTPS
+      tls: {mode: Terminate, certificateRefs: [{kind: Secret, name: {{ .tlsSecret }}}]}
+    {{- else }}
+    - {name: http, hostname: {{ .host | quote }}, port: 80, protocol: HTTP}
+    {{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $) | nindent 2 }}
+spec:
+  hostnames: [{{ .host | quote }}]
+  parentRefs: [{name: {{ include "opspilot.name" $ }}}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs: [{name: {{ include "opspilot.name" $ }}-gateway, port: 8080}]
+      timeouts: {request: 60s}
+{{- end }}
+{{- end }}
+{{- if .Values.monitoring.enabled }}
+---
+# For the Prometheus Operator: the same rules as in Docker Compose.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $) | nindent 2 }}
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- .Files.Get "files/alerts.yml" | nindent 2 }}
+{{- end }}

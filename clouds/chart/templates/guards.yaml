@@ -1,0 +1,40 @@
+{{/* Author: Animesh Kumar Dubey */}}
+{{- /* What stands between an idea of the agents and a change: the policy and the model gateway. */}}
+{{- $policy := .Files.Get "files/change.rego" }}
+{{- $routes := .Files.Get (printf "files/models-%s.yaml" (ternary "reference" "openai" .Values.models.standIn)) }}
+{{- $routes = replace "hostname: \"reference-model\"" (printf "hostname: \"%s-reference-model.%s.svc.cluster.local\"" (include "opspilot.name" $) .Release.Namespace) $routes }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "component" "policy") | nindent 2 }}
+data:
+  change.rego: |
+    {{- $policy | nindent 4 }}
+---
+{{ include "opspilot.workload" (dict "root" $ "component" "policy" "fullImage" .Values.images.policy
+  "args" (list "run" "--server" "--addr=0.0.0.0:8181" "--disable-telemetry" "--log-level=error" "/policy/change.rego")
+  "annotations" (dict "checksum/policy" (sha256sum $policy)) "ports" (dict "http" 8181)
+  "probe" (dict "alive" "/health" "ready" "/health" "port" "http")
+  "volumes" (list (dict "name" "policy" "configMap" (dict "name" (printf "%s-policy" (include "opspilot.name" $)))))
+  "mounts" (list (dict "name" "policy" "mountPath" "/policy" "readOnly" true))) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  {{- include "opspilot.metadata" (dict "root" $ "component" "ai-gateway") | nindent 2 }}
+data:
+  models.yaml: |
+    {{- $routes | nindent 4 }}
+---
+# One pod with the whole Envoy AI Gateway inside, configured by a file as in Docker Compose.
+{{ include "opspilot.workload" (dict "root" $ "component" "ai-gateway" "fullImage" .Values.images.aiGateway
+  "args" (list "run" "/config/models.yaml") "env" (include "opspilot.env.ai-gateway" $) "user" 65532 "writable" true
+  "annotations" (dict "checksum/models" (sha256sum $routes)) "ports" (dict "http" 1975 "metrics" 1064) "tcp" "http"
+  "volumes" (list (dict "name" "config" "configMap" (dict "name" (printf "%s-ai-gateway" (include "opspilot.name" $)))))
+  "mounts" (list (dict "name" "config" "mountPath" "/config" "readOnly" true))) }}
+{{- if .Values.models.standIn }}
+---
+{{ include "opspilot.workload" (dict "root" $ "component" "reference-model" "image" "opspilot-agents"
+  "command" (list "python" "-m" "app.reference") "ports" (dict "http" 8000)
+  "probe" (dict "alive" "/health" "ready" "/health" "port" "http")) }}
+{{- end }}

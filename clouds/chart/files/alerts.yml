@@ -40,7 +40,7 @@ groups:
         labels: {severity: critical}
         annotations:
           summary: "A change is in an unknown state and could not be undone"
-          action: "Open it in the console, look at the service itself and put it right by hand. No new change of this service starts."
+          action: "Open it in the console, look at the service itself and put it right by hand. Its incident stays open until a person closes it."
       - alert: ChangeRolledBack
         expr: sum(increase(opspilot_changes_finished_total{status="UNDONE"}[10m])) > 0
         labels: {severity: warning}

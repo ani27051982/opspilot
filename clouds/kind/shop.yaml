@@ -1,0 +1,36 @@
+# Author: Animesh Kumar Dubey
+# Two real deployments that OpsPilot may change. The first version of checkout answers its health check,
+# and the check then deploys one that does not.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: checkout, labels: {opspilot.dev/sandbox: "true"}}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: checkout}}
+  template:
+    metadata: {labels: {app: checkout}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: redis:8-alpine
+          ports: [{containerPort: 6379}]
+          readinessProbe: {tcpSocket: {port: 6379}, periodSeconds: 2}
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 64Mi}}
+---
+# Without the label nothing here may touch it.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ledger}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ledger}}
+  template:
+    metadata: {labels: {app: ledger}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: redis:8-alpine
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 64Mi}}

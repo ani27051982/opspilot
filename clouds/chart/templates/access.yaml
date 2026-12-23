@@ -1,0 +1,57 @@
+{{/* Author: Animesh Kumar Dubey */}}
+{{- range .Values.serviceAccounts }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "opspilot.labels" (dict "root" $) | nindent 4 }}
+  {{- with .annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+# The clouds add a token of their own to the pod. Only the sandbox talks to Kubernetes, and its pod asks for it.
+automountServiceAccountToken: false
+{{- end }}
+{{- if .Values.secrets.create }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "opspilot.secret" . }}
+  labels:
+    {{- include "opspilot.labels" (dict "root" $) | nindent 4 }}
+type: Opaque
+stringData:
+  {{- required "secrets.values is needed with secrets.create" .Values.secrets.values | toYaml | nindent 2 }}
+{{- end }}
+{{- with .Values.externalSecrets }}
+{{- if .enabled }}
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: {{ .store }}
+  labels:
+    {{- include "opspilot.labels" (dict "root" $) | nindent 4 }}
+spec:
+  provider:
+    {{- toYaml .provider | nindent 4 }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ include "opspilot.secret" $ }}
+  labels:
+    {{- include "opspilot.labels" (dict "root" $) | nindent 4 }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: {{ .store }}}
+  target: {name: {{ include "opspilot.secret" $ }}}
+  data:
+    {{- range $key, $name := .names }}
+    - {secretKey: {{ $key }}, remoteRef: {key: {{ printf "%s%s" $.Values.externalSecrets.prefix $name | quote }}}}
+    {{- end }}
+{{- end }}
+{{- end }}

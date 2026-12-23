@@ -1,0 +1,69 @@
+# Author: Animesh Kumar Dubey
+# Run in this folder: promtool test rules alerts_test.yml
+rule_files: [../../clouds/chart/files/alerts.yml]
+evaluation_interval: 10s
+tests:
+  - name: every service that falls silent is reported, once
+    interval: 15s
+    input_series:
+      - {series: 'x{job="opspilot-gateway"}', values: '1x40'}
+      - {series: 'x{job="opspilot-api"}', values: '1x8 _x32'}
+      - {series: 'x{job="opspilot-agents"}', values: '1x40'}
+      - {series: 'x{job="opspilot-tools"}', values: '1x40'}
+      - {series: 'x{job="opspilot-telemetry"}', values: '1x40'}
+      - {series: 'x{job="opspilot-catalog"}', values: '1x40'}
+      - {series: 'x{job="opspilot-investigations"}', values: '1x40'}
+      - {series: 'x{job="opspilot-history"}', values: '1x40'}
+      - {series: 'x{job="opspilot-anomalies"}', values: '1x40'}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 9m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: opspilot-api}
+            exp_annotations:
+              summary: opspilot-api has stopped sending metrics
+              action: Investigations and changes continue where they were after a restart. Check the pod and its last log lines.
+  - name: a breaker that tries again for a moment does not end its alert
+    interval: 15s
+    input_series:
+      - {series: 'resilience4j_circuitbreaker_state{name="policy", state="open"}', values: '0 0 1 0 1 0 1 0 0 0 0 0 0 0'}
+      - {series: 'resilience4j_circuitbreaker_state{name="sandbox-command", state="open"}', values: '0x14'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="PolicyBreakerOpen", alertstate="firing"})', eval_time: 75s, exp_samples: [{labels: '{}', value: 1}]}
+      - {expr: 'count(ALERTS{alertname="PolicyBreakerOpen"}) or vector(0)', eval_time: 3m, exp_samples: [{labels: '{}', value: 0}]}
+      - {expr: 'count(ALERTS{alertname="SandboxBreakerOpen"}) or vector(0)', eval_time: 2m, exp_samples: [{labels: '{}', value: 0}]}
+  - name: one model that rests is normal, both are not
+    interval: 15s
+    input_series:
+      - {series: 'opspilot_breaker_open{of="agent-primary"}', values: '0 1 1 1 1 1 1 1 1 1 1 1 1'}
+      - {series: 'opspilot_breaker_open{of="agent-backup"}', values: '0 0 0 0 0 0 0 0 1 1 1 1 1'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="ModelBreakerOpen"}) or vector(0)', eval_time: 90s, exp_samples: [{labels: '{}', value: 0}]}
+      - {expr: 'count(ALERTS{alertname="ModelBreakerOpen", alertstate="firing"})', eval_time: 150s, exp_samples: [{labels: '{}', value: 1}]}
+  - name: the first change that could not be undone is reported
+    interval: 1m
+    input_series:
+      - {series: 'opspilot_changes_finished_total{status="NEEDS_PERSON"}', values: '0 0 0 1x20'}
+      - {series: 'opspilot_changes_finished_total{status="UNDONE"}', values: '0x23'}
+      - {series: 'opspilot_changes_finished_total{status="VERIFIED"}', values: '0+1x23'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="UndoFailed", alertstate="firing"})', eval_time: 4m, exp_samples: [{labels: '{}', value: 1}]}
+      - {expr: 'count(ALERTS{alertname="UndoFailed"}) or vector(0)', eval_time: 20m, exp_samples: [{labels: '{}', value: 0}]}
+      - {expr: 'count(ALERTS{alertname="ChangeRolledBack"}) or vector(0)', eval_time: 4m, exp_samples: [{labels: '{}', value: 0}]}
+  - name: a worker that waits is reported by name
+    interval: 1m
+    input_series:
+      - {series: 'opspilot_worker_idle_seconds{of="telemetry"}', values: '1 60 130 190'}
+      - {series: 'opspilot_worker_idle_seconds{of="history"}', values: '1 2 1 2'}
+    promql_expr_test:
+      - {expr: 'count by (of) (ALERTS{alertname="WorkerStuck", alertstate="firing"})', eval_time: 3m, exp_samples: [{labels: '{of="telemetry"}', value: 1}]}
+  - name: the first unusable message is reported, whoever found it
+    interval: 1m
+    input_series:
+      - {series: 'opspilot_dead_letters_total', values: '0x23'}
+      - {series: 'opspilot_worker_messages_total{worker="catalog", result="dead"}', values: '0 0 0 1x20'}
+      - {series: 'opspilot_worker_messages_total{worker="catalog", result="done"}', values: '0+5x23'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="MessagesUnusable", alertstate="firing"})', eval_time: 4m, exp_samples: [{labels: '{}', value: 1}]}
+      - {expr: 'count(ALERTS{alertname="MessagesUnusable"}) or vector(0)', eval_time: 20m, exp_samples: [{labels: '{}', value: 0}]}
