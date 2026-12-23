@@ -91,9 +91,10 @@ class Observations:
         return found
 
     def summary(self, tenant: str, service: str, at: datetime) -> list[dict[str, Any]]:
-        """Each signal in the last three minutes, next to its usual value in the two hours before."""
+        """Each signal as its last four readings show it, next to its usual value in the two hours before."""
         rows = self._ask(
-            "SELECT name, avgIf(value, at > {recent:DateTime64}) AS now, "
+            "SELECT name, arrayAvg(reading -> reading.2, arraySlice(arrayReverseSort(reading -> reading.1, "
+            "groupArrayIf((at, value), at > {recent:DateTime64})), 1, 4)) AS now, "
             "quantileIf(0.5)(value, at <= {before:DateTime64}) AS usual, "
             "countIf(at <= {before:DateTime64}) AS known, max(value) AS most FROM metric "
             "WHERE tenant = {tenant:String} AND service = {service:String} AND at > {since:DateTime64} "

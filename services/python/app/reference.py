@@ -58,7 +58,7 @@ def _correlation(q: dict[str, Any]) -> dict[str, Any]:
     own.sort(key=lambda fact: fact["at"] or "~")
     told = "; ".join(fact["text"].rstrip(".") for fact in own[:3]) or "no sign of trouble was found"
     story = f"It begins at {root}: {told}."[:600]
-    return {"root_service": root, "story": story, "evidence": [f["id"] for f in own][:15] or [q["facts"][0]["id"]]}
+    return {"root_service": root, "story": story, "evidence": [f["id"] for f in own][:15]}
 
 
 def _hypothesis(q: dict[str, Any]) -> dict[str, Any]:

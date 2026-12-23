@@ -2,7 +2,6 @@
 package com.animesh.opspilot.catalog;
 
 import com.animesh.opspilot.outbox.Outbox;
-import com.animesh.opspilot.security.Caller;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -34,14 +33,14 @@ public class ServiceChanges {
 
     /** Returns false for a repeat. */
     @Transactional
-    public boolean add(Caller source, String key, Report report) {
+    public boolean add(String tenant, String source, String key, Report report) {
         boolean fresh = sql.sql("INSERT INTO service_change (id, tenant, source, event_key, service, kind, summary, made_by, "
                 + "version, previous_version, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
-                .params(UUID.randomUUID(), source.tenant(), source.name(), key, report.service(), report.kind().name(),
+                .params(UUID.randomUUID(), tenant, source, key, report.service(), report.kind().name(),
                         report.summary(), report.by(), report.version(), report.previousVersion(),
                         Outbox.utc(report.at())).update() == 1;
         if (fresh) {
-            outbox.add(Outbox.CHANGES, source.tenant() + ":" + report.service(), "service.changed", source.tenant(), report);
+            outbox.add(Outbox.CHANGES, tenant + ":" + report.service(), "service.changed", tenant, report);
         }
         return fresh;
     }

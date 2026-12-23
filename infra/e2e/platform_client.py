@@ -220,11 +220,38 @@ def open_incidents(person: Person, service: str = "") -> list[dict]:
 
 
 def quiet_estate(person: Person) -> None:
-    """Closes what is open and waits until every service of the sandbox is well."""
-    wait_for(lambda: all(s["healthy"] for s in sandbox("/estate").values()), "the estate is well", 300, 2, True)
+    """Repairs everything in the sandbox, waits until its alerts are over, and closes what is open."""
+    sandbox("/calm", {})
+    firing = "SELECT count(*) FROM alert WHERE status = 'FIRING' AND source = 'estate' AND name NOT LIKE '%-%'"
+    wait_for(lambda: sql(firing) == "0", "the alerts are over", 120, 2, True)
+    for change in person.get("/changes?waiting=true").body:
+        said = Person("mona").post(f"/changes/{change['id']}/approvals", {"decision": "REJECT", "note": "Left behind"})
+        check(said.status < 300, f"{change['number']} was rejected ({said.text[:150]})", quiet=True)
+    under_way = "SELECT count(*) FROM change WHERE finished_at IS NULL"
+    wait_for(lambda: sql(under_way) == "0", "no change is on its way", 60, 1, True)
     for incident in open_incidents(person):
-        body = {"outcome": "RECOVERED", "note": "Closed before the next test"}
-        person.post(f"/incidents/{incident['id']}/closing", body)
+        # The anomaly model looks at five minutes, so it needs longer to calm down. This silences it.
+        body = {"outcome": "FALSE_ALARM", "note": "Closed before the next test"}
+        closed = person.post(f"/incidents/{incident['id']}/closing", body)
+        check(closed.status < 300, f"{incident['number']} was closed ({closed.text[:150]})", quiet=True)
+
+
+def advised(person: Person, incident: str, seconds: float = 180, needs: str = "DONE") -> dict:
+    """Waits until the newest investigation has ended, and returns the incident."""
+
+    def ready() -> dict | None:
+        found = detail(person, incident)
+        runs = found["investigations"]
+        return found if runs and runs[0]["status"] != "RUNNING" else None
+
+    found = wait_for(ready, "the agents finished", seconds)
+    run = found["investigations"][0]
+    check(run["status"] == needs, f"with an advice ({run['status']} {run['reason'] or ''})", quiet=True)
+    return found
+
+
+def status_of(person: Person, incident: str) -> str:
+    return detail(person, incident)["incident"]["status"]
 
 
 def sandbox(path: str, body: Any = None) -> dict:

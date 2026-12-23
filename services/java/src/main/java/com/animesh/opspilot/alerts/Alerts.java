@@ -18,6 +18,7 @@ import com.animesh.opspilot.outbox.Outbox;
 import com.animesh.opspilot.security.Caller;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class Alerts {
+    private static final Duration HEARD_JUST_NOW = Duration.ofSeconds(10);
     private final JdbcClient sql;
     private final Remembered remembered;
     private final IncidentStore incidents;
@@ -76,10 +78,24 @@ public class Alerts {
             count("repeated");
             return new Taken(seen.get().incident(), true);
         }
-        Taken taken = transaction.execute(tx -> store(source, report));
+        Taken taken = report.status() == Status.FIRING ? heardJustNow(source, report) : null;
+        if (taken == null) {
+            taken = transaction.execute(tx -> store(source, report));
+        }
         remembered.add(source.name(), key, taken.incidentId(), hash);
         count(taken.repeated() ? "joined" : "new");
         return taken;
+    }
+
+    /**
+     * In a storm nearly every message repeats what was said seconds ago. Such a one needs no lock and writes
+     * nothing. Null when there is something to store.
+     */
+    private Taken heardJustNow(Caller source, Report report) {
+        return sql.sql("SELECT incident_id FROM alert WHERE tenant = ? AND source = ? AND service = ? AND name = ? "
+                + "AND status = 'FIRING' AND last_seen > ?").params(source.tenant(), source.name(), report.service(),
+                        report.name(), Outbox.utc(clock.instant().minus(HEARD_JUST_NOW)))
+                .query(UUID.class).optional().map(incident -> new Taken(incident, true)).orElse(null);
     }
 
     private void count(String how) {
@@ -135,12 +151,31 @@ public class Alerts {
                 .param("summary", over ? alert.summary() : report.summary()).param("status", report.status().name())
                 .param("resolved", over ? Outbox.utc(now) : null).param("id", alert.id()).update();
         if (over) {
-            timeline.add(alert.incidentId(), Kind.ALERT, alert.source(),
-                    alert.service() + ": " + alert.name() + " is over");
-            if (firing(alert.incidentId()) == 0) {
-                incidents.quiet(alert.incidentId(), now);
-            }
+            isOver(alert, " is over", now);
         }
+    }
+
+    private void isOver(Alert alert, String how, Instant now) {
+        timeline.add(alert.incidentId(), Kind.ALERT, alert.source(), alert.service() + ": " + alert.name() + how);
+        if (firing(alert.incidentId()) == 0) {
+            incidents.quiet(alert.incidentId(), now);
+        }
+    }
+
+    /**
+     * Ends alerts that their source no longer repeats, for example because it was restarted and knows nothing
+     * of them. Without this their incidents would stay open for ever. Returns how many there were.
+     */
+    public int endSilent() {
+        return transaction.execute(tx -> {
+            Instant now = clock.instant();
+            List<Alert> silent = sql.sql("UPDATE alert SET status = 'RESOLVED', resolved_at = ? WHERE id IN (SELECT id FROM "
+                    + "alert WHERE status = 'FIRING' AND last_seen < ? LIMIT 200 FOR UPDATE SKIP LOCKED) RETURNING *")
+                    .params(Outbox.utc(now), Outbox.utc(now.minus(settings.overAfter()))).query(Alert.class).list();
+            silent.forEach(alert -> isOver(alert, " was not repeated for " + settings.overAfter().toMinutes()
+                    + " minutes, so it counts as over", now));
+            return silent.size();
+        });
     }
 
     /** A first guess, until the agents or a person know better. */

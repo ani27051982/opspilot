@@ -346,6 +346,8 @@ services:
       OIDC_JWK_SET_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/certs
       LIMIT_SOURCE_RATE: ${LIMIT_SOURCE_RATE:-100}
       LIMIT_SOURCE_BURST: ${LIMIT_SOURCE_BURST:-200}
+      LIMIT_USER_RATE: ${LIMIT_USER_RATE:-20}
+      LIMIT_USER_BURST: ${LIMIT_USER_BURST:-40}
     ports: ["3000:8080"]
     restart: unless-stopped
     depends_on:

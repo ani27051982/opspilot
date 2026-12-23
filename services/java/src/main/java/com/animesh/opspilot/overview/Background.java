@@ -1,6 +1,7 @@
 // Author: Animesh Kumar Dubey
 package com.animesh.opspilot.overview;
 
+import com.animesh.opspilot.alerts.Alerts;
 import com.animesh.opspilot.audit.AuditArchive;
 import com.animesh.opspilot.changes.ChangeRunner;
 import com.animesh.opspilot.incidents.Incidents;
@@ -16,15 +17,17 @@ import org.springframework.stereotype.Component;
 public class Background {
     private final OutboxRelay outbox;
     private final Investigations investigations;
+    private final Alerts alerts;
     private final Incidents incidents;
     private final ChangeRunner changes;
     private final AuditArchive archive;
     private final Gauges gauges;
 
-    public Background(OutboxRelay outbox, Investigations investigations, Incidents incidents, ChangeRunner changes,
-            AuditArchive archive, Gauges gauges) {
+    public Background(OutboxRelay outbox, Investigations investigations, Alerts alerts, Incidents incidents,
+            ChangeRunner changes, AuditArchive archive, Gauges gauges) {
         this.outbox = outbox;
         this.investigations = investigations;
+        this.alerts = alerts;
         this.incidents = incidents;
         this.changes = changes;
         this.archive = archive;
@@ -46,6 +49,7 @@ public class Background {
 
     @Scheduled(fixedDelayString = "${opspilot.every.quiet:PT10S}")
     public void closeQuietIncidents() {
+        alerts.endSilent();
         incidents.closeQuiet();
     }
 

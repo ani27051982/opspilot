@@ -1,0 +1,21 @@
+# Author: Animesh Kumar Dubey
+# Failure tests: the API reaches others through Toxiproxy, which infra/faults/run_faults.py uses to cut or
+# silence one connection at a time.
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0
+    command: ["-host=0.0.0.0", "-config=/toxiproxy.json"]
+    volumes: ["./infra/faults/toxiproxy.json:/toxiproxy.json:ro"]
+    ports: ["127.0.0.1:8474:8474"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  opspilot-api:
+    environment:
+      SANDBOX_URL: http://toxiproxy:8092
+      AGENT_SERVICE_URL: http://toxiproxy:8000
+      KAFKA_BOOTSTRAP_SERVERS: toxiproxy:9093
+    depends_on:
+      toxiproxy:
+        condition: service_started

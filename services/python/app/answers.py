@@ -37,7 +37,7 @@ class NextStep(BaseModel):
 class Correlation(BaseModel):
     root_service: str
     story: str = Field(min_length=10, max_length=600)
-    evidence: list[str] = Field(min_length=1, max_length=15)
+    evidence: list[str] = Field(max_length=15)
 
 
 class Hypothesis(BaseModel):

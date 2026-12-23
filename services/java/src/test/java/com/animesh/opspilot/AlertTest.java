@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.animesh.opspilot.alerts.Alerts;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -107,6 +109,37 @@ class AlertTest extends Platform {
         small.put("severity", "INFO");
         UUID unknown = UUID.fromString(json(signed("/api/v1/alerts", key("alert"), small)).get("incidentId").asString());
         assertThat(incident(unknown).at("/incident/severity").asString()).isEqualTo("SEV4");
+    }
+
+    @Test
+    void aRepeatWithinSecondsWritesNothing() throws Exception {
+        Instant since = clock.instant();
+        UUID id = fires("shop", "HighErrorRate", since);
+        String seen = "SELECT last_seen::text FROM alert WHERE incident_id = ? AND name = 'HighErrorRate'";
+        String first = sql.sql(seen).param(id).query(String.class).single();
+        assertThat(fires("shop", "HighErrorRate", since)).isEqualTo(id);
+        assertThat(sql.sql(seen).param(id).query(String.class).single()).isEqualTo(first);
+        clock.ahead(Duration.ofSeconds(11));
+        assertThat(fires("shop", "HighErrorRate", since)).isEqualTo(id);
+        assertThat(sql.sql(seen).param(id).query(String.class).single()).isNotEqualTo(first);
+    }
+
+    @Test
+    void anAlertThatItsSourceForgetsCountsAsOver(@Autowired Alerts alerts) throws Exception {
+        clock.ahead(Duration.ofDays(1));
+        alerts.endSilent(); // whatever other tests left behind
+        clock.ahead(Duration.ZERO);
+        UUID id = fires("shop", "HighErrorRate", clock.instant());
+        clock.ahead(Duration.ofMinutes(14));
+        assertThat(alerts.endSilent()).as("it may still come again").isZero();
+        fires("shop", "HighErrorRate", clock.instant());
+        clock.ahead(Duration.ofMinutes(20));
+        assertThat(alerts.endSilent()).isZero();
+        clock.ahead(Duration.ofMinutes(30));
+        assertThat(alerts.endSilent()).isEqualTo(1);
+        assertThat(incident(id).get("quietSince").isNull()).isFalse();
+        assertThat(incident(id).get("timeline").toString()).contains("was not repeated for 15 minutes");
+        assertThat(alerts.endSilent()).isZero();
     }
 
     @Test

@@ -103,6 +103,16 @@ def test_simulate_run_look_and_undo(call):
     assert call("POST", "/v1/commands", command(approvedBy=[])).status_code == 422
 
 
+def test_everything_can_be_put_right_at_once(call, http):
+    assert http.post("/control/faults", json={"kind": "BAD_DEPLOY"}).status_code == 201
+    assert not call("GET", "/v1/services/checkout-api").json()["healthy"]
+    assert http.post("/control/calm").status_code == 204
+    after = call("GET", "/v1/services/checkout-api").json()
+    assert after["healthy"] and after["version"] == "v2.18.3"
+    told = [change.version for change, _ in http.app.state.driver.monitoring.changes]
+    assert told == ["v2.18.4", "v2.18.3"], "the platform hears of the way back too"
+
+
 def test_it_misbehaves_when_told(call, http):
     told = {"lose_answers": 1, "fail_undos": 1, "delay_seconds": 0.01}
     assert http.post("/control/misbehaviour", json=told).json() == told
@@ -133,6 +143,7 @@ def test_the_kubernetes_target_has_no_made_up_estate(settings, monkeypatch):
     assert app.state.driver is None
     with TestClient(app) as http:
         assert http.post("/control/faults", json={"kind": "BAD_DEPLOY"}).status_code == 404
+        assert http.post("/control/calm").status_code == 204
         assert Caller(http)("GET", "/v1/services/shop").status_code == 503
 
 

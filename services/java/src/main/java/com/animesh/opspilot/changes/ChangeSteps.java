@@ -3,6 +3,7 @@ package com.animesh.opspilot.changes;
 
 import com.animesh.opspilot.audit.AuditTrail;
 import com.animesh.opspilot.catalog.Catalog;
+import com.animesh.opspilot.catalog.ServiceChanges;
 import com.animesh.opspilot.changes.Boundary.Permit;
 import com.animesh.opspilot.changes.Change.Approval;
 import com.animesh.opspilot.changes.Change.CommandStatus;
@@ -49,6 +50,7 @@ public class ChangeSteps {
     private final Freeze freeze;
     private final Sandbox sandbox;
     private final Catalog catalog;
+    private final ServiceChanges history;
     private final IncidentStore incidents;
     private final Timeline timeline;
     private final AuditTrail audit;
@@ -59,14 +61,15 @@ public class ChangeSteps {
     private final Clock clock;
 
     public ChangeSteps(ChangeStore changes, Boundary boundary, Policy policy, Freeze freeze, Sandbox sandbox,
-            Catalog catalog, IncidentStore incidents, Timeline timeline, AuditTrail audit, Outbox outbox,
-            TransactionTemplate transaction, ObjectMapper json, MeterRegistry meters, Clock clock) {
+            Catalog catalog, ServiceChanges history, IncidentStore incidents, Timeline timeline, AuditTrail audit,
+            Outbox outbox, TransactionTemplate transaction, ObjectMapper json, MeterRegistry meters, Clock clock) {
         this.changes = changes;
         this.boundary = boundary;
         this.policy = policy;
         this.freeze = freeze;
         this.sandbox = sandbox;
         this.catalog = catalog;
+        this.history = history;
         this.incidents = incidents;
         this.timeline = timeline;
         this.audit = audit;
@@ -74,6 +77,9 @@ public class ChangeSteps {
         this.transaction = transaction;
         this.json = json;
         this.meters = meters;
+        // From the start, or the first one of its kind would be no increase, and no alert.
+        List.of(Status.VERIFIED, Status.UNDONE, Status.NEEDS_PERSON)
+                .forEach(status -> meters.counter("opspilot.changes.finished", "status", status.name()));
         this.clock = clock;
     }
 
@@ -194,7 +200,12 @@ public class ChangeSteps {
         try {
             Sandbox.Result result = sandbox.run(permit);
             CommandStatus status = "DONE".equals(result.status()) ? CommandStatus.DONE : CommandStatus.REFUSED;
-            changes.command(change, status, text(result.before()), text(result.after()), clock.instant());
+            transaction.executeWithoutResult(tx -> {
+                changes.command(change, status, text(result.before()), text(result.after()), clock.instant());
+                if (status == CommandStatus.DONE) {
+                    remember(permit.change(), result.before(), result.after(), false);
+                }
+            });
             return status == CommandStatus.DONE ? Verdict.go("Carried out")
                     : Verdict.no("The sandbox refused the command: " + result.detail());
         } catch (NotCalledException | HttpClientErrorException never) {
@@ -205,6 +216,19 @@ public class ChangeSteps {
             changes.command(change, CommandStatus.UNKNOWN, null, null, clock.instant());
             return Verdict.away("The answer to the command was lost");
         }
+    }
+
+    /** What was changed from here stands next to what others changed, so the agents do not blame an old version. */
+    private void remember(Change change, JsonNode from, JsonNode to, boolean undone) {
+        boolean version = change.action() == Change.Action.ROLLBACK;
+        String what = change.label() + (undone ? " was undone" : ": " + change.action().name().toLowerCase().replace('_', ' ')
+                + (version ? "" : " " + change.parameters()));
+        String by = "OpsPilot for " + change.requester();
+        history.add(change.tenant(), "opspilot", change.label() + (undone ? ":undo" : ":run"), new ServiceChanges.Report(
+                change.service(), version ? ServiceChanges.Kind.DEPLOY : ServiceChanges.Kind.CONFIG,
+                what.substring(0, Math.min(what.length(), 300)), by.substring(0, Math.min(by.length(), 80)),
+                version ? to.path("version").asString(null) : null, version ? from.path("version").asString(null) : null,
+                clock.instant()));
     }
 
     private String text(JsonNode state) {
@@ -239,7 +263,11 @@ public class ChangeSteps {
         }
         try {
             Sandbox.Result result = sandbox.undo(change.id());
-            changes.command(change.id(), CommandStatus.UNDONE, null, text(result.after()), clock.instant());
+            transaction.executeWithoutResult(tx -> {
+                changes.command(change.id(), CommandStatus.UNDONE, null, text(result.after()), clock.instant());
+                JsonNode from = change.stateAfter() == null ? json.missingNode() : json.readTree(change.stateAfter());
+                remember(change, from, result.after(), true);
+            });
             return Verdict.go(String.valueOf(result.detail()));
         } catch (NotCalledException | RestClientException away) {
             LOG.warn("{} could not be undone yet: {}", change.label(), away.getMessage());
@@ -267,8 +295,7 @@ public class ChangeSteps {
                     Map.of("status", status, "detail", detail, "action", change.action(), "service", change.service()));
             outbox.add(Outbox.INCIDENTS, incident.id().toString(), "change.finished", change.tenant(),
                     new Finished(change.label(), change.service(), change.action(), status, change.byAgents()));
-            meters.counter("opspilot.changes.finished", "status", status.name(),
-                    "undo", String.valueOf(change.status() == Status.UNDOING)).increment();
+            meters.counter("opspilot.changes.finished", "status", status.name()).increment();
             return status.name();
         });
     }

@@ -124,6 +124,7 @@ opspilot:
   alerts:
     signed-within: PT5M
     group-within: ${ALERT_GROUP_WITHIN:PT10M}
+    over-after: ${ALERT_OVER_AFTER:PT15M}
     close-when-quiet-for: ${CLOSE_WHEN_QUIET_FOR:PT15M}
   agents:
     enabled: ${AGENTS_ENABLED:true}

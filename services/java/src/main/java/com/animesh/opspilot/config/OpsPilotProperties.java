@@ -19,8 +19,9 @@ public record OpsPilotProperties(Map<String, Source> sources, Alerts alerts, Age
     /**
      * @param groupWithin an alert of a connected service joins an incident that is not older than this
      * @param closeWhenQuietFor an incident without alerts closes by itself after this time
+     * @param overAfter a source repeats what still fires; after so long without a word the alert counts as over
      */
-    public record Alerts(Duration signedWithin, Duration groupWithin, Duration closeWhenQuietFor) {
+    public record Alerts(Duration signedWithin, Duration groupWithin, Duration closeWhenQuietFor, Duration overAfter) {
     }
 
     /**

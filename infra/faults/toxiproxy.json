@@ -1,0 +1,20 @@
+[
+  {
+    "name": "sandbox",
+    "listen": "0.0.0.0:8092",
+    "upstream": "sandbox:8092",
+    "enabled": true
+  },
+  {
+    "name": "agents",
+    "listen": "0.0.0.0:8000",
+    "upstream": "agent-service:8000",
+    "enabled": true
+  },
+  {
+    "name": "kafka",
+    "listen": "0.0.0.0:9093",
+    "upstream": "kafka:9093",
+    "enabled": true
+  }
+]

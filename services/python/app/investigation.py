@@ -177,6 +177,12 @@ class Investigator:
             **found,
         }
 
+    @staticmethod
+    def _age(incident: dict[str, Any]) -> int:
+        """Minutes since the incident opened."""
+        opened = datetime.fromisoformat(incident["openedAt"])
+        return max(int((datetime.now(UTC) - opened).total_seconds() // 60), 0)
+
     # The agents.
 
     def _triage(self, state: State) -> State:
@@ -220,12 +226,15 @@ class Investigator:
     def _correlation(self, state: State) -> State:
         facts, incident = Evidence(state["facts"]), state["incident"]
         minutes = LOOK_BACK[state["rounds"]]
+        # Older lines may belong to something that was repaired already.
+        recent = 60 if state["rounds"] else self._age(incident) + 3
         waiting, looked = [incident["service"]], []
         while waiting and len(looked) < MOST_SERVICES:
             service = waiting.pop(0)
             profile = self._use(state, "service_profile", None, "profile", service=service) or {"calls": []}
             looked.append({"service": service, "calls": profile["calls"]})
-            facts.complaints(service, self._use(state, "log_complaints", [], "complaints", service=service))
+            lines = self._use(state, "log_complaints", [], "complaints", service=service, minutes=recent)
+            facts.complaints(service, lines)
             if profile["calls"]:
                 facts.calls(service, self._use(state, "calls_of", [], "calls", service=service))
             for called in profile["calls"]:

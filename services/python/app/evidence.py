@@ -143,8 +143,16 @@ class Evidence:
 
     def changes(self, changes: list[dict[str, Any]]) -> None:
         for change in changes:
-            code = "DEPLOYED" if change["kind"] == "DEPLOY" else "CONFIG_CHANGED"
             at = str(change["at"])
+            # A repair from here was checked right after it ran, and undone if it did not help.
+            code = "REPAIR" if change["by"].startswith("OpsPilot") else "CONFIG_CHANGED"
+            if change["kind"] == "DEPLOY":
+                # A version that was replaced again by the one before it does not run any more. Neither it nor
+                # the way back can be the reason for what happens now.
+                others = [o for o in changes if o["service"] == change["service"] and o["kind"] == "DEPLOY"]
+                back = any(str(o["at"]) > at and o["version"] == change["previous_version"] for o in others)
+                way_back = any(str(o["at"]) < at and o["previous_version"] == change["version"] for o in others)
+                code = "TAKEN_BACK" if back or way_back else "DEPLOYED"
             clock = datetime.fromisoformat(at).strftime("%H:%M:%S")
             what = f" {change['version']} after {change['previous_version']}" if change["version"] else ""
             self.add(code, "change", change["service"],

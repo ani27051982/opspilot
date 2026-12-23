@@ -6,11 +6,13 @@ from types import SimpleNamespace
 import pytest
 from langgraph.checkpoint.postgres import PostgresSaver
 
-from app import evaluation
+from app import answers, evaluation
 from app.evaluation import CASES, RecordedTools, ReferenceModel, evaluate
 from app.evidence import Evidence
 from app.investigation import Investigator, plan_problem, shown
 from app.knowledge import seeds
+from app.model import instructions
+from app.reference import answer
 from app.resilience import Unavailable
 
 
@@ -228,3 +230,26 @@ def test_the_evaluation_as_a_command(monkeypatch, capsys):
     with pytest.raises(SystemExit, match="score of 0.9"):
         evaluation.main(["--model-url", "http://gateway/v1"])
     assert "0/3  bad-deploy: wrong did not finish: nobody there" in capsys.readouterr().out
+
+
+def test_a_version_that_was_taken_back_is_not_blamed_again():
+    def deployed(at, version, before, service="shop"):
+        return {"service": service, "kind": "DEPLOY", "at": f"2026-12-09T{at}:00+00:00", "version": version,
+                "previous_version": before, "summary": "x", "by": "somebody"}  # fmt: skip
+
+    facts = Evidence()
+    facts.changes([deployed("10:00", "v2", "v1"), deployed("10:05", "v1", "v2"), deployed("10:02", "v9", "v8", "till")])
+    assert facts.codes("shop").keys() == {"TAKEN_BACK"}
+    assert facts.codes("till").keys() == {"DEPLOYED"}
+    facts.changes([deployed("10:09", "v3", "v1")])
+    assert facts.support("BAD_DEPLOY", "shop")[0] > 0.5, "the next one is a suspect again"
+    facts.changes([deployed("10:10", "", "") | {"kind": "CONFIG", "by": "OpsPilot for ravi"}])
+    assert "CONFIG_CHANGED" not in facts.codes("shop"), "a repair is not what went wrong"
+
+
+def test_a_service_that_nobody_knows_goes_to_a_person():
+    question = {"incident": {"service": "ghost"}, "candidates": [{"service": "ghost", "calls": [], "unwell": False}],
+                "facts": []}  # fmt: skip
+    said = json.loads(answer(instructions("You find the origin.", answers.Correlation), json.dumps(question)))
+    assert said["root_service"] == "ghost" and said["evidence"] == []
+    assert answers.Correlation(**said), "no facts, no citations"

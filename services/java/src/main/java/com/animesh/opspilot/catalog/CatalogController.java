@@ -43,7 +43,7 @@ public class CatalogController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     Map<String, Boolean> changed(Caller source, @RequestHeader("Idempotency-Key") @Pattern(regexp = KEY) String key,
             @Valid @RequestBody ServiceChanges.Report report) {
-        return Map.of("repeated", !changes.add(source, key, report));
+        return Map.of("repeated", !changes.add(source.tenant(), source.name(), key, report));
     }
 
     @GetMapping("/services")

@@ -63,7 +63,7 @@ class SecurityConfigurationTest {
     @Test
     void aSignedBodyCanBeReadOnceMore() throws Exception {
         OpsPilotProperties settings = new OpsPilotProperties(Map.of(), new OpsPilotProperties.Alerts(Duration.ofMinutes(5),
-                Duration.ZERO, Duration.ZERO), null, null, null, null, null, null);
+                Duration.ZERO, Duration.ZERO, Duration.ZERO), null, null, null, null, null, null);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/alerts");
         request.addHeader("X-Source", "nobody");
         request.setContent("ab".getBytes(StandardCharsets.UTF_8));

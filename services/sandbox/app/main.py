@@ -26,7 +26,7 @@ from app import kubernetes
 from app.actions import Action, EstateTarget, RefusedError, Target
 from app.commands import Commands
 from app.estate import Estate
-from app.faults import FAULTS, start
+from app.faults import FAULTS, Change, start
 from app.monitoring import Monitoring, Platform
 from app.signing import CommandKey
 from app.telemetry_out import Emitter
@@ -211,6 +211,11 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
                 raise HTTPException(404, f"The faults are {', '.join(FAULTS)}")
             driver.break_something(body.kind, body.service)
             return {"started": body.kind}
+
+        @app.post("/control/calm", status_code=204)
+        def calm() -> None:
+            for name, version, before in driver.estate.calm() if driver else ():
+                driver.monitoring.changed(Change(name, "DEPLOY", "Put right by hand", "sam.okafor", version, before))
 
         @app.post("/control/misbehaviour")
         def misbehave(body: Misbehaviour) -> dict:

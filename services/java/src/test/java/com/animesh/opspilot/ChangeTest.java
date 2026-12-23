@@ -103,6 +103,9 @@ class ChangeTest extends Platform {
         assertThat(SANDBOX.commandsOf(id)).isEqualTo(1);
         assertThat(SANDBOX.undosOf(id)).isZero();
         assertThat(stateOf(incident)).isEqualTo("MONITORING");
+        var history = read(ravi(), "/api/v1/service-changes?service=shop");
+        assertThat(history.at("/0/version").asString() + " after " + history.at("/0/previousVersion").asString()).isEqualTo("v1 after v2");
+        assertThat(history.at("/0/by").asString()).as("the agents see what was done here").isEqualTo("OpsPilot for ravi");
         ends("shop", "HighErrorRate", clock.instant());
         clock.ahead(Duration.ofMinutes(16));
         assertThat(incidents.closeQuiet()).isEqualTo(1);
@@ -129,6 +132,9 @@ class ChangeTest extends Platform {
         assertThat(seen.get("detail").asString()).isEqualTo("shop is not well after the change. Put back as it was");
         assertThat(SANDBOX.undosOf(id)).isEqualTo(1);
         assertThat(stateOf(incident)).isEqualTo("NEEDS_PERSON");
+        var history = read(ravi(), "/api/v1/service-changes?service=shop");
+        assertThat(history.at("/0/summary").asString()).endsWith("was undone");
+        assertThat(history.at("/0/version").asString()).isEqualTo("v2");
         assertThat(auditCount("change.undoing")).isEqualTo(1);
     }
 

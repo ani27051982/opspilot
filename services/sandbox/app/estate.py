@@ -100,6 +100,13 @@ class Estate:
         self.services = {service.name: service for service in _services()}
         self.defects: dict[tuple[str, str], Defect] = {}
 
+    def calm(self) -> list[tuple[str, str, str]]:
+        """Everything is as it was at the start. Returns the services with another version: now and before."""
+        ran = {name: service.version for name, service in self.services.items()}
+        self.services = {service.name: service for service in _services()}
+        self.defects = {}
+        return [(name, s.version, ran[name]) for name, s in self.services.items() if s.version != ran[name]]
+
     def twin(self) -> Estate:
         return copy.deepcopy(self)
 

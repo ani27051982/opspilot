@@ -17,7 +17,7 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "No language model answers the agents"
-          action: "They go on without one: their conclusions follow the evidence only. Check the AI gateway and the providers."
+          action: "Incidents go to people meanwhile. Check the AI gateway and the providers."
       - alert: IncidentsWait
         expr: max(opspilot_incidents_need_person) > 0
         for: 5m
@@ -27,11 +27,11 @@ groups:
           action: "The agents were not sure enough. Open them in the console and take one."
       - alert: AlertsRefused
         expr: >-
-          sum(rate(http_server_requests_milliseconds_count{job="opspilot-gateway", uri="events", status=~"5.."}[1m])) > 1
+          sum(rate(http_server_requests_milliseconds_count{job="opspilot-gateway", method="POST", status=~"5.."}[1m])) > 1
         for: 30s
         labels: {severity: critical}
         annotations:
-          summary: "The platform does not take alerts"
+          summary: "The platform does not take alerts, or what people do"
           action: "Senders repeat them, but incidents open late. Check the OpsPilot API and its database."
   - name: opspilot-changes
     rules:

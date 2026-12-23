@@ -287,7 +287,7 @@ class UnitTest {
         Sandbox sandbox = mock();
         Change change = change(1);
         when(changes.get(change.id())).thenReturn(change); // and markSent says that somebody else was faster
-        ChangeSteps steps = new ChangeSteps(changes, mock(), mock(), mock(), sandbox, mock(), mock(), mock(), mock(), mock(),
+        ChangeSteps steps = new ChangeSteps(changes, mock(), mock(), mock(), sandbox, mock(), mock(), mock(), mock(), mock(), mock(),
                 mock(), mock(), mock(), Clock.systemUTC());
         assertThat(steps.command(change.id().toString()).way()).isEqualTo(Verdict.Way.AWAY);
         verifyNoInteractions(sandbox);
@@ -318,7 +318,7 @@ class UnitTest {
         when(incidents.quietBefore(any())).thenReturn(List.of(id));
         when(transaction.execute(any())).thenAnswer(call -> call.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         Incidents service = new Incidents(incidents, changes, mock(), mock(), mock(), mock(), transaction,
-                new OpsPilotProperties(null, new OpsPilotProperties.Alerts(Duration.ZERO, Duration.ZERO, Duration.ZERO), null, null,
+                new OpsPilotProperties(null, new OpsPilotProperties.Alerts(Duration.ZERO, Duration.ZERO, Duration.ZERO, Duration.ZERO), null, null,
                         null, null, null, null), Clock.systemUTC());
         for (Object[] now : new Object[][] {{Incident.Status.CLOSED, Instant.EPOCH, false}, {Incident.Status.READY, null, false},
                 {Incident.Status.READY, Instant.EPOCH, true}}) {
