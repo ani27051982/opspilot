@@ -85,7 +85,7 @@ test("the agents find a bad deployment, and two people take it back", async ({ p
   await expect(page.locator(".metric-label").getByText("OPEN INCIDENTS")).toBeVisible();
   // The most serious one is on top, and one fault is one incident, however many services complain.
   await page.locator('a[href^="#/incidents/"]').first().click({ timeout: 120_000 });
-  await expect(page.getByRole("heading", { name: "What the agents advise" })).toBeVisible({ timeout: 240_000 });
+  await expect(page.getByRole("heading", { name: "What the agents advise", exact: true })).toBeVisible({ timeout: 240_000 });
   await expect(page.getByText("Return checkout-api to the version before").first()).toBeVisible();
   await look(page, "incident");
   await page.getByRole("button", { name: "Try it in the sandbox" }).click();
@@ -107,7 +107,7 @@ test("the agents find a bad deployment, and two people take it back", async ({ p
   await expect(page.getByText("mona approved")).toBeVisible();
 
   await page.goto("/#/evidence/checkout-api");
-  await expect(page.getByRole("heading", { name: "checkout-api" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "checkout-api", exact: true })).toBeVisible();
   await expect(page.getByText("A dashed line is a deployment or a changed setting.")).toBeVisible();
   await page.getByLabel("Words in the line").fill("timeout");
   await page.getByLabel("In all services").check();
