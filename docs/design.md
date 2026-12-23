@@ -49,7 +49,8 @@ come from pgvector or Pinecone. The **planner** picks one of the four changes or
 
 Then a **guard** that is plain code, and no model, checks the result: does every fact exist, is it fresh, is
 there enough of it, is the change on the list and does it fit the cause? One no, and a person gets the incident
-together with everything that was found.
+together with everything that was found. After a change that was undone nothing more is
+proposed for that service, because there is more to it than the agents saw.
 
 Models are asked through the gateway, the second one when the first does not answer. Each company has a token
 budget for each hour. The answer has to fit a schema, or it is asked for once more.
