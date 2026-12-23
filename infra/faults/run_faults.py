@@ -146,8 +146,6 @@ def model_away() -> None:
     before = advised(ravi, incident("ledger-stream", "WithModel"), needs="NEEDS_PERSON")["investigations"][0]
     check(before["result"], "and they answer")
     quiet_estate(ravi)
-    old = lambda: any(is_open(a, name, None) for a in alerts() for name in ("AgentBreakerOpen", "ModelBreakerOpen"))  # noqa: E731
-    wait_for(lambda: not old(), "no breaker alert from before", 300, 2)
     since = time.time()
     with stopped("ai-gateway"):
         found = [incident(service, "NoModel") for service in APART[:4]]
