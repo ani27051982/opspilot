@@ -67,7 +67,8 @@ def who_may_what() -> None:
     check(vera.put("/freeze", freeze).status == 403, "but cannot stop changes")
     check(ravi.get("/audit").status == 403, "only an auditor reads the audit trail")
     check(ravi.put("/services/web-edge", {"team": "x", "tier": 1, "dependsOn": []}).status == 403, "no editing either")
-    check(len(ravi.get("/services").body) == 11, "the services of the sandbox are registered")
+    known = lambda: len(ravi.get("/services").body) == 11  # noqa: E731
+    wait_for(known, "the services of the sandbox are registered", 90)
     check(bela.get("/services").body == [], "and the other company does not see them")
     agents = compose("exec", "-T", "opspilot-api", "bash", "-c", raw_get("agent-service", 8000, "/v1/map", ravi.token))
     tools = compose("exec", "-T", "opspilot-api", "bash", "-c", raw_get("tools", 8000, "/mcp", ravi.token))
@@ -221,7 +222,7 @@ def a_change_that_does_not_help_is_undone() -> None:
     done = wait_for(lambda: ended(change), "it ran, and the service was not well", 180)
     check(done["status"] == "UNDONE", f"so it was undone: {done['detail']}")
     check(sandbox("/estate")[proposal["service"]]["replicas"] == before, "the replicas are as before")
-    # With two faults at once the signs contradict each other, and that is for a person to judge.
+    # After a repair that did not help, the next step is for a person to judge.
     ravi.post(f"/incidents/{incident}/investigations")
     again = advised(ravi, incident, needs="NEEDS_PERSON")["investigations"][0]["result"]
     check(again["rootCause"] != "BAD_CONFIG" and not again["proposal"], "and do not blame the repair, or guess")

@@ -241,10 +241,26 @@ def test_a_version_that_was_taken_back_is_not_blamed_again():
     facts.changes([deployed("10:00", "v2", "v1"), deployed("10:05", "v1", "v2"), deployed("10:02", "v9", "v8", "till")])
     assert facts.codes("shop").keys() == {"TAKEN_BACK"}
     assert facts.codes("till").keys() == {"DEPLOYED"}
+    again = Evidence()
+    again.changes([deployed("10:00", "v2", "v1"), deployed("10:05", "v1", "v2"), deployed("10:07", "v2", "v1")])
+    assert again.support("BAD_DEPLOY", "shop")[0] > 0.5, "the same bad version once more"
     facts.changes([deployed("10:09", "v3", "v1")])
     assert facts.support("BAD_DEPLOY", "shop")[0] > 0.5, "the next one is a suspect again"
     facts.changes([deployed("10:10", "", "") | {"kind": "CONFIG", "by": "OpsPilot for ravi"}])
     assert "CONFIG_CHANGED" not in facts.codes("shop"), "a repair is not what went wrong"
+
+
+def test_after_a_repair_that_was_undone_a_person_decides():
+    plan = {"action": "SCALE", "parameters": {"replicas": 6}}
+    facts = Evidence()
+    run = {"service": "shop", "kind": "CONFIG", "version": None, "previous_version": None}
+    facts.changes([run | {"at": "2026-12-09T10:00:00+00:00", "by": "OpsPilot for ravi", "summary": "CHG-7: scale {}"},
+                   run | {"at": "2026-12-09T10:00:30+00:00", "by": "pipeline", "summary": "x was undone"}])  # fmt: skip
+    assert plan_problem(plan, facts, "shop") is None
+    facts.changes([run | {"at": "2026-12-09T10:01:00+00:00", "by": "OpsPilot for ravi", "summary": "CHG-7 was undone"}])
+    assert "undone a moment ago" in plan_problem(plan, facts, "shop")
+    assert plan_problem(plan, facts, "till") is None
+    assert plan_problem({"action": "NONE", "parameters": {}}, facts, "shop") is None
 
 
 def test_a_service_that_nobody_knows_goes_to_a_person():

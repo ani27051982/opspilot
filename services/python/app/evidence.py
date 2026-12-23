@@ -151,12 +151,16 @@ class Evidence:
                 # the way back can be the reason for what happens now.
                 others = [o for o in changes if o["service"] == change["service"] and o["kind"] == "DEPLOY"]
                 back = any(str(o["at"]) > at and o["version"] == change["previous_version"] for o in others)
-                way_back = any(str(o["at"]) < at and o["previous_version"] == change["version"] for o in others)
-                code = "TAKEN_BACK" if back or way_back else "DEPLOYED"
+                code = "TAKEN_BACK" if back or _way_back(change, others) else "DEPLOYED"
             clock = datetime.fromisoformat(at).strftime("%H:%M:%S")
             what = f" {change['version']} after {change['previous_version']}" if change["version"] else ""
             self.add(code, "change", change["service"],
                      f"{clock} UTC: {change['service']}{what}, by {change['by']}: {change['summary']}", at)  # fmt: skip
+
+    def undone(self, service: str) -> bool:
+        """Did a repair from here not help, so that it was taken back?"""
+        return any(f.service == service and ", by OpsPilot for " in f.text and f.text.endswith(" was undone")
+                   for f in self.facts if f.kind == "change")  # fmt: skip
 
     def complaints(self, service: str, complaints: list[dict[str, Any]]) -> None:
         for found in complaints:
@@ -177,3 +181,11 @@ class Evidence:
         if impact:
             names = ", ".join(line["service"] for line in impact[:6])
             self.add("IMPACT", "dependency", service, f"{len(impact)} services depend on {service}: {names}")
+
+
+def _way_back(change: dict[str, Any], deployments: list[dict[str, Any]]) -> bool:
+    """Returns to what ran before an earlier version. The same version once more after that is new again."""
+    earlier = [
+        d for d in deployments if str(d["at"]) < str(change["at"]) and d["previous_version"] == change["version"]
+    ]
+    return any(not _way_back(d, deployments) for d in earlier)

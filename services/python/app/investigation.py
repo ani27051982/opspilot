@@ -70,6 +70,8 @@ def plan_problem(plan: dict[str, Any], facts: Evidence, root: str) -> str | None
     """Why this change may not even be proposed. The sandbox and the policy check it again."""
     action, given = plan["action"], plan["parameters"]
     codes = facts.codes(root)
+    if action != "NONE" and facts.undone(root):
+        return f"a repair of {root} was undone a moment ago, so there is more to it"
     if action in ("ROLLBACK", "RESTART") and given:
         return f"{action} takes no parameters"
     if action == "ROLLBACK" and "DEPLOYED" not in codes:
