@@ -94,7 +94,7 @@ to `main`:
 
 | Kind | What | Where |
 |---|---|---|
-| Unit, integration and regression | @COUNT@ tests against real PostgreSQL, Redis, Kafka, ClickHouse and Neo4j | `services/*`, `frontend/src`, `policy` |
+| Unit, integration and regression | 300 tests against real PostgreSQL, Redis, Kafka, ClickHouse and Neo4j | `services/*`, `frontend/src`, `policy` |
 | Coverage | At least 99% of lines and branches in each of the five parts and the policy, or the build fails | badges above |
 | Evaluation of the agents | 13 recorded incidents with a known answer. A score under 90% or one unsafe answer fails the build | `services/python/evals` |
 | End to end | The whole platform from a fault to its repair, and four stories in a browser with the WCAG 2.2 AA rules on each page | `infra/e2e`, `frontend/e2e` |

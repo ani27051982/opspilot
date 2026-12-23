@@ -145,18 +145,19 @@ def model_away() -> None:
     """Without a language model the agents cannot think, so people get the incidents at once."""
     before = advised(ravi, incident("ledger-stream", "WithModel"), needs="NEEDS_PERSON")["investigations"][0]
     check(before["result"], "and they answer")
+    quiet_estate(ravi)
     since = time.time()
     with stopped("ai-gateway"):
         found = [incident(service, "NoModel") for service in APART[:4]]
         handed = lambda: all(status_of(ravi, i) == "NEEDS_PERSON" for i in found)  # noqa: E731
         wait_for(handed, "four incidents went to people", 200, 2)
-        expect_alert("AgentBreakerOpen", since)
-        expect_alert("ModelBreakerOpen", since)
         begun = time.time()
         later = incident(APART[4], "NoModel")
         check(status_of(ravi, later) == "NEEDS_PERSON" and time.time() - begun < 5, "the next one went there at once")
         told = " ".join(line["text"] for line in detail(ravi, later)["timeline"])
         check("agents do not answer" in told, "and its timeline says why")
+        expect_alert("AgentBreakerOpen", since)
+        expect_alert("ModelBreakerOpen", since)
     again = lambda: ravi.post(f"/incidents/{later}/investigations").status < 300  # noqa: E731
     wait_for(again, "a person can send the agents again", 120, 3)
     ran = advised(ravi, later, needs="NEEDS_PERSON")["investigations"][0]

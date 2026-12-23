@@ -49,13 +49,13 @@ resource "azurerm_role_assignment" "key_vault_terraform" {
 
 locals {
   generated_secrets = {
-    "database-password"          = random_password.db.result
-    "service-client-secret"      = random_password.service_client.result
-    "agents-client-secret"       = random_password.agents_client.result
-    "anomaly-source-secret"      = random_password.source["anomaly"].result
+    "database-password"        = random_password.db.result
+    "service-client-secret"    = random_password.service_client.result
+    "agents-client-secret"     = random_password.agents_client.result
+    "anomaly-source-secret"    = random_password.source["anomaly"].result
     "monitoring-source-secret" = random_password.source["monitoring"].result
-    "keycloak-admin-password"    = random_password.keycloak_admin.result
-    "redis-url"                  = "rediss://:${azurerm_managed_redis.this.default_database[0].primary_access_key}@${azurerm_managed_redis.this.hostname}:${azurerm_managed_redis.this.default_database[0].port}"
+    "keycloak-admin-password"  = random_password.keycloak_admin.result
+    "redis-url"                = "rediss://:${azurerm_managed_redis.this.default_database[0].primary_access_key}@${azurerm_managed_redis.this.hostname}:${azurerm_managed_redis.this.default_database[0].port}"
     # The Python workers take the user name and the password one by one.
     "kafka-sasl-username" = "$ConnectionString"
     "kafka-sasl-password" = azurerm_eventhub_namespace_authorization_rule.app.primary_connection_string

@@ -29,12 +29,12 @@ resource "random_password" "keycloak_admin" {
 locals {
   # Secrets whose value Terraform generates.
   generated_secrets = {
-    "database-password"          = random_password.db.result
-    "service-client-secret"      = random_password.service_client.result
-    "agents-client-secret"       = random_password.agents_client.result
-    "anomaly-source-secret"      = random_password.source["anomaly"].result
+    "database-password"        = random_password.db.result
+    "service-client-secret"    = random_password.service_client.result
+    "agents-client-secret"     = random_password.agents_client.result
+    "anomaly-source-secret"    = random_password.source["anomaly"].result
     "monitoring-source-secret" = random_password.source["monitoring"].result
-    "keycloak-admin-password"    = random_password.keycloak_admin.result
+    "keycloak-admin-password"  = random_password.keycloak_admin.result
   }
 
   # Secrets whose value the owner sets after apply (see the deployment guide).
