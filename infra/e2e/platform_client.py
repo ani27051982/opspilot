@@ -222,7 +222,9 @@ def open_incidents(person: Person, service: str = "") -> list[dict]:
 def quiet_estate(person: Person) -> None:
     """Repairs everything in the sandbox, waits until its alerts are over, and closes what is open."""
     sandbox("/calm", {})
-    firing = "SELECT count(*) FROM alert WHERE status = 'FIRING' AND source = 'estate' AND name NOT LIKE '%-%'"
+    # Only what the sandbox says of its own services. What a test has made up stays, and has a "-" in its name.
+    firing = """SELECT count(*) FROM alert WHERE status = 'FIRING' AND source = 'estate' AND name NOT LIKE '%-%'
+                AND service IN (SELECT name FROM service)"""
     wait_for(lambda: sql(firing) == "0", "the alerts are over", 120, 2, True)
     for change in person.get("/changes?waiting=true").body:
         said = Person("mona").post(f"/changes/{change['id']}/approvals", {"decision": "REJECT", "note": "Left behind"})
