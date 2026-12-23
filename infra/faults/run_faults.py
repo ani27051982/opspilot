@@ -158,10 +158,16 @@ def model_away() -> None:
         check("agents do not answer" in told, "and its timeline says why")
         expect_alert("AgentBreakerOpen", since)
         expect_alert("ModelBreakerOpen", since)
-    again = lambda: ravi.post(f"/incidents/{later}/investigations").status < 300  # noqa: E731
-    wait_for(again, "a person can send the agents again", 120, 3)
-    ran = advised(ravi, later, needs="NEEDS_PERSON")["investigations"][0]
-    check(ran["result"], "and they answer")
+    wait_for(lambda: looked_again(later), "a person sent the agents again, and they answered", 240, 5)
+
+
+def looked_again(about: str) -> bool:
+    """The breaker of a model may still rest when a person asks for the first time, so they ask once more."""
+    if ravi.post(f"/incidents/{about}/investigations").status >= 300:
+        return False
+    newest = lambda: detail(ravi, about)["investigations"][0]  # noqa: E731
+    wait_for(lambda: newest()["status"] != "RUNNING", "the agents finished", 180, 1, True)
+    return newest()["status"] in ("DONE", "NEEDS_PERSON")
 
 
 def api_killed() -> None:

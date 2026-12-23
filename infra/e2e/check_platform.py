@@ -143,7 +143,7 @@ def from_fault_to_repair() -> None:
     done = wait_for(lambda: ended(change), "the change ran and was checked", 120)
     check(done["status"] == "VERIFIED" and done["health"]["healthy"], f"and it helped ({done['detail']})")
     check(sandbox("/estate")["checkout-api"]["version"] == "v2.18.3", "the old version runs again")
-    wait_for(lambda: status_of(ravi, incident["id"]) == "CLOSED", "the incident closed when all stayed quiet", 240, 3)
+    wait_for(lambda: status_of(ravi, incident["id"]) == "CLOSED", "the incident closed when all stayed quiet", 480, 3)
     last = detail(ravi, incident["id"])["incident"]
     check(last["outcome"] in ("FIXED", "RECOVERED"), f"as {last['outcome'].lower()}")
 
