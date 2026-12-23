@@ -13,7 +13,7 @@ const open = async (path: string, title: string) => {
   render(<App />);
   await screen.findByRole("heading", { name: title, level: 1 });
 };
-beforeEach(() => signIn("RESPONDER", "APPROVER", "PLATFORM_ADMIN", "AUDITOR"));
+beforeEach(() => signIn("responder", "approver", "platform-admin", "auditor"));
 
 it("shows the numbers and the most serious incidents first", async () => {
   const api = backend({ "GET /overview": [overview()], "GET /incidents": [page([line(), line({ id: "i-2", number: "INC-1002", severity: "SEV3", status: "NEEDS_PERSON", rootService: null, assignee: "mona", firing: 0 })])] });
@@ -75,7 +75,7 @@ it("leaves the brake to those who may use it", async () => {
   backend({ "GET /overview": [overview()], "GET /incidents": [page([])] });
   await open("", "Incident intelligence");
   expect(await screen.findByText("Everybody on call can stop them.")).toBeVisible();
-  signIn("RESPONDER");
+  signIn("responder");
   backend({ "GET /overview": [overview({ freeze: { frozen: true, reason: "x", changedBy: "ravi", changedAt: after(0) } })], "GET /incidents": [page([])] });
   await open("", "Incident intelligence").catch(() => undefined);
   expect(await screen.findByText("A platform admin can allow them again.")).toBeVisible();
@@ -217,7 +217,7 @@ it("draws who calls whom and marks who notices a failure", async () => {
 });
 
 it("shows a service to people who cannot change it", async () => {
-  signIn("RESPONDER");
+  signIn("responder");
   backend({ "GET /services": [services], "GET /service-map": [{ services: [...graph.services, { name: "mail", team: null, tier: null }], calls: [...graph.calls, { from: "ledger", to: "mail" }] }], "GET /services/ledger/impact": [{ impact: [] }], "GET /services/payments-api/impact": [{ impact: [] }], "GET /incidents": [page([]), page([line()])] });
   await open("services/ledger", "Which service calls which");
   expect(await screen.findByText("Team money, tier 2. Calls nobody.")).toBeVisible();

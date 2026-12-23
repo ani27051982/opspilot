@@ -77,7 +77,7 @@ import tools.jackson.databind.json.JsonMapper;
 class UnitTest {
     private static OpsPilotProperties settings(String url, String registration) {
         OpsPilotProperties.Call call = new OpsPilotProperties.Call(Duration.ofMillis(500), 1, 2, 2, Duration.ofSeconds(30));
-        return new OpsPilotProperties(Map.of(), null, new OpsPilotProperties.Agents(false, Duration.ZERO, 3, Duration.ZERO,
+        return new OpsPilotProperties(Map.of(), null, new OpsPilotProperties.Agents(false, Duration.ZERO, Duration.ZERO, 3, Duration.ZERO,
                 URI.create(url), registration, call, call), null, new OpsPilotProperties.Sandbox(URI.create(url), "AAAA", call, call),
                 null, new OpsPilotProperties.Outbox(10, Duration.ofSeconds(60), Duration.ofDays(1)), null);
     }

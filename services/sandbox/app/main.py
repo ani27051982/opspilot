@@ -74,6 +74,18 @@ class Driver:
         self.next_fault = clock() + fault_every
         self.stop = threading.Event()
 
+    def remember(self, minutes: float, wait: float = 5.0) -> None:
+        """Sends an ordinary past, so that whoever looks at the signals knows what is usual here."""
+        now, step = self.clock(), 30.0
+        moments = [now - minutes * 60 + i * step for i in range(int(minutes * 60 / step))]
+        while moments and not self.stop.is_set():
+            try:
+                self.emitter.send(self.estate, moments[0])
+                moments.pop(0)
+            except httpx.HTTPError as error:
+                log.info("The collector is not there yet: %r", error)
+                self.stop.wait(wait)
+
     def break_something(self, kind: str, service: str | None = None) -> None:
         change = start(self.estate, kind, service)
         if change:
@@ -93,7 +105,8 @@ class Driver:
         except httpx.HTTPError as error:
             log.warning("The collector did not take the telemetry: %r", error)
 
-    def run(self) -> None:
+    def run(self, history: float = 0.0) -> None:
+        self.remember(history)
         while not self.stop.wait(self.tick):
             try:
                 self.round()
@@ -124,7 +137,8 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
         if driver:
-            threading.Thread(target=driver.run, daemon=True).start()
+            past = float(env.get("HISTORY_MINUTES", "0"))
+            threading.Thread(target=driver.run, args=(past,), daemon=True).start()
         yield
         if driver:
             driver.stop.set()

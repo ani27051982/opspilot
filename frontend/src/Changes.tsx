@@ -103,7 +103,7 @@ function Answer({ change, reload }: { change: Change; reload: () => Promise<void
           <p className="quiet">You asked for this, so somebody else has to approve it.</p>
           <button type="button" className="plain" disabled={busy} onClick={() => answer("REJECT")}>Take it back</button>
         </>
-      ) : !has("APPROVER") ? (
+      ) : !has("approver") ? (
         <p className="quiet">An approver has to look at it.</p>
       ) : (
         <>

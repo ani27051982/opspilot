@@ -24,7 +24,7 @@ export class FakeKeycloak {
 }
 
 export const signIn = (...roles: string[]) => {
-  auth.tokenParsed = { preferred_username: "ravi", tenant: "northwind", realm_access: { roles: ["VIEWER", ...roles] } };
+  auth.tokenParsed = { preferred_username: "ravi", tenant: "northwind", realm_access: { roles: ["viewer", ...roles] } };
 };
 
 type Call = { method: string; path: string; query: URLSearchParams; headers: Record<string, string>; body: unknown };

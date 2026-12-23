@@ -68,7 +68,7 @@ export function Overview() {
 function FreezeSwitch({ freeze, reload }: { freeze: Freeze; reload: () => Promise<void> }) {
   const [reason, setReason] = useState("");
   const { busy, error, run } = useAction();
-  const may = freeze.frozen ? has("PLATFORM_ADMIN") : has("RESPONDER", "PLATFORM_ADMIN");
+  const may = freeze.frozen ? has("platform-admin") : has("responder", "platform-admin");
   return (
     <Panel kicker="EMERGENCY BRAKE" title={freeze.frozen ? "Changes are stopped" : "Changes are allowed"}>
       <Refusal text={error} />

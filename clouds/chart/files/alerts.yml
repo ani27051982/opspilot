@@ -1,0 +1,135 @@
+# Author: Animesh Kumar Dubey
+# Critical alerts are mailed at once, warnings are grouped (infra/observability/alertmanager.yml).
+# A breaker tries again every few seconds, so "open in the last minute" keeps its alert from flickering.
+# absent() can only watch a name it is given, so a new service needs its own line in ServiceDown. The alert
+# is itself a series with the job's name, so ALERTS is left out, or it would end the alert at once.
+groups:
+  - name: opspilot-incidents
+    rules:
+      - alert: AgentBreakerOpen
+        expr: max(opspilot_agents_resting) == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "The agents do not answer, so new incidents go to people at once"
+          action: "Tell the people on call. Check the investigator, the tools and the AI gateway."
+      - alert: ModelBreakerOpen
+        expr: min(max_over_time(opspilot_breaker_open{of=~"agent-.*"}[1m])) == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "No language model answers the agents"
+          action: "They go on without one: their conclusions follow the evidence only. Check the AI gateway and the providers."
+      - alert: IncidentsWait
+        expr: max(opspilot_incidents_need_person) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} incidents wait for a person"
+          action: "The agents were not sure enough. Open them in the console and take one."
+      - alert: AlertsRefused
+        expr: >-
+          sum(rate(http_server_requests_milliseconds_count{job="opspilot-gateway", uri="events", status=~"5.."}[1m])) > 1
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "The platform does not take alerts"
+          action: "Senders repeat them, but incidents open late. Check the OpsPilot API and its database."
+  - name: opspilot-changes
+    rules:
+      - alert: UndoFailed
+        expr: sum(increase(opspilot_changes_finished_total{status="NEEDS_PERSON"}[10m])) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "A change is in an unknown state and could not be undone"
+          action: "Open it in the console, look at the service itself and put it right by hand. No new change of this service starts."
+      - alert: ChangeRolledBack
+        expr: sum(increase(opspilot_changes_finished_total{status="UNDONE"}[10m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "A change did not help and was undone"
+          action: "The service is as it was before. Look for another cause."
+      - alert: SandboxBreakerOpen
+        expr: max(max_over_time(resilience4j_circuitbreaker_state{name=~"sandbox-.*", state="open"}[1m])) == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "The sandbox does not answer, so changes wait"
+          action: "Nothing runs without a simulation. Check the sandbox."
+      - alert: PolicyBreakerOpen
+        expr: max(max_over_time(resilience4j_circuitbreaker_state{name="policy", state="open"}[1m])) == 1
+        labels: {severity: critical}
+        annotations:
+          summary: "The policy service does not answer, so every change is refused"
+          action: "No answer counts as a no. Check the policy service."
+      - alert: AuditTrailBroken
+        expr: max(opspilot_audit_broken) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "The audit trail of {{ $value }} companies does not fit together"
+          action: "Somebody changed or removed an entry in the database. Compare it with the locked files."
+      - alert: AuditNotArchived
+        expr: max(opspilot_audit_unarchived_seconds) > 1800
+        labels: {severity: warning}
+        annotations:
+          summary: "Audit entries have waited {{ $value | humanizeDuration }} for their locked file"
+          action: "They are safe in the database. Check the object storage and the permission to write with a lock."
+  - name: opspilot-services
+    rules:
+      - alert: ServiceDown
+        expr: >-
+          absent({job="opspilot-gateway", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-api", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-agents", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-tools", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-telemetry", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-catalog", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-investigations", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-history", __name__!~"ALERTS.*"})
+          or absent({job="opspilot-anomalies", __name__!~"ALERTS.*"})
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} has stopped sending metrics"
+          action: "Investigations and changes continue where they were after a restart. Check the pod and its last log lines."
+      - alert: WorkerStuck
+        expr: max by (of) (opspilot_worker_idle_seconds) > 120
+        labels: {severity: warning}
+        annotations:
+          summary: "The worker {{ $labels.of }} has not finished a round for {{ $value | humanizeDuration }}"
+          action: "Its messages wait in Kafka. Its log says what it waits for."
+      - alert: OutboxNotDraining
+        expr: max(opspilot_outbox_oldest_seconds) > 60
+        labels: {severity: warning}
+        annotations:
+          summary: "The oldest event has waited {{ $value | humanizeDuration }} for Kafka"
+          action: "Work goes on and nothing is lost. Check Kafka."
+      - alert: MessagesUnusable
+        expr: >-
+          sum(increase(opspilot_dead_letters_total[10m])) > 0
+          or sum(increase(opspilot_worker_messages_total{result="dead"}[10m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Messages arrived that no service can use"
+          action: "They are in the topic opspilot.dead-letter. Look at the first one, and tell the system that sent it."
+      - alert: RateLimitsOff
+        expr: min(gateway_rate_limiter_up) == 0
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "The gateway cannot reach Redis, so rate limits are off"
+          action: "Requests still pass. Check Redis."
+      - alert: SlowApi
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(
+          http_server_requests_milliseconds_bucket{job="opspilot-gateway"}[5m]))) > 1500
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "One in twenty requests takes longer than {{ $value | humanize }} ms"
+          action: "Compare the services on the dashboard, then open a slow trace."
+  - name: opspilot-history
+    rules:
+      - alert: LakehouseBreakerOpen
+        expr: max(max_over_time(opspilot_breaker_open{of="lakehouse"}[1m])) == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "The lakehouse does not answer"
+          action: "Reports are not available. Incidents and changes do not need it."

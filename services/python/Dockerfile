@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 appuser && pip uninstall -y pip
+RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 appuser \
+    && mkdir -p /data/lakehouse && chown -R appuser /data && pip uninstall -y pip
 COPY app ./app
 COPY models ./models
 USER 10001

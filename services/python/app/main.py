@@ -59,7 +59,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def life(app: FastAPI) -> AsyncIterator[None]:
         database.prepare(pool)
-        store.prepare()
         knowledge.add(seeds())
         yield
         graph.close()

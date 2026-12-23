@@ -26,7 +26,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.TestPropertySource;
 
 /** With everything on that runs by the clock, incidents end by themselves, and log lines find their way. */
-@TestPropertySource(properties = {"opspilot.background=true", "opspilot.every.relay=PT0.1S", "opspilot.every.deadline=PT0.2S",
+@TestPropertySource(properties = {"opspilot.background=true", "opspilot.agents.look-after=PT20S",
+        "opspilot.every.relay=PT0.1S", "opspilot.every.deadline=PT0.2S",
         "opspilot.every.sweep=PT0.2S", "opspilot.every.archive=PT0.2S", "opspilot.every.quiet=PT0.2S",
         "opspilot.every.gauges=PT0.2S", "opspilot.every.clean-up=PT0.2S",
         "management.logging.export.otlp.enabled=true", "management.otlp.metrics.export.enabled=true",
@@ -81,10 +82,21 @@ class BackgroundTest extends Platform {
         }
     }
 
+    private long runsOf(UUID incident) {
+        return sql.sql("SELECT count(*) FROM investigation WHERE incident_id = ?").param(incident).query(Long.class).single();
+    }
+
     @Test
     void theClockEndsInvestigationsAndClosesQuietIncidents() throws Exception {
         Instant since = clock.instant();
         UUID id = fires("shop", "HighErrorRate", since);
+        assertThat(runsOf(id)).isZero();
+        fires("shop", "SlowResponses", since);
+        clock.ahead(Duration.ofSeconds(21));
+        eventually(() -> runsOf(id) == 1);
+        assertThat(sql.sql("SELECT payload FROM outbox_event WHERE event_type = 'incident.investigate' ORDER BY created_at DESC LIMIT 1")
+                .query(String.class).single()).contains("HighErrorRate").contains("SlowResponses");
+        ends("shop", "SlowResponses", since);
         eventually(() -> sql.sql("SELECT count(*) FROM outbox_event WHERE status = 'PENDING'").query(Long.class).single() == 0);
         clock.ahead(Duration.ofMinutes(4));
         eventually(() -> stateOf(id).equals("NEEDS_PERSON"));

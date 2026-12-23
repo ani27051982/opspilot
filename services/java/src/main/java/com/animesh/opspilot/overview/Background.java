@@ -39,7 +39,8 @@ public class Background {
     }
 
     @Scheduled(fixedDelayString = "${opspilot.every.deadline:PT5S}")
-    public void endInvestigations() {
+    public void moveInvestigations() {
+        investigations.begin();
         investigations.expire();
     }
 

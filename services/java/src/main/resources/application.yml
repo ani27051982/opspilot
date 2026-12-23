@@ -127,6 +127,7 @@ opspilot:
     close-when-quiet-for: ${CLOSE_WHEN_QUIET_FOR:PT15M}
   agents:
     enabled: ${AGENTS_ENABLED:true}
+    look-after: ${AGENTS_LOOK_AFTER:PT30S}
     deadline: ${AGENT_DEADLINE:PT3M}
     rest-after: 3
     rest-for: ${AGENT_REST_FOR:PT60S}

@@ -1,0 +1,19 @@
+{
+  "identities": [
+    {
+      "name": "opspilot-api",
+      "credentials": [
+        {
+          "accessKey": "local-audit",
+          "secretKey": "local-audit-secret"
+        }
+      ],
+      "actions": [
+        "Read:opspilot-audit",
+        "List:opspilot-audit",
+        "Write:opspilot-audit",
+        "PutObjectRetention:opspilot-audit"
+      ]
+    }
+  ]
+}

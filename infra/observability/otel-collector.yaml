@@ -1,0 +1,70 @@
+# Author: Animesh Kumar Dubey
+# Two streams that never mix. OpsPilot's own telemetry goes to Jaeger, Prometheus and Loki. What the
+# watched services send (port 4319) goes to Kafka, and from there to ClickHouse, where the agents look.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+  otlp/estate:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4319
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+  # The services log no e-mail addresses or tokens. This is the second line of defence.
+  transform/logs:
+    log_statements:
+      - context: log
+        statements:
+          - replace_pattern(body, "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[email]")
+          - replace_pattern(body, "eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+", "[token]")
+  batch: {}
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+  prometheus:
+    # Series get job=<service.name>, so dashboards can split by service.
+    endpoint: 0.0.0.0:8889
+    # A service sends its metrics every 15 seconds. When they stop, its series end here, and the
+    # ServiceDown alert fires.
+    metric_expiration: 45s
+  kafka/estate:
+    brokers: ["${env:KAFKA_BOOTSTRAP_SERVERS}"]
+    metrics: {topic: opspilot.telemetry.metrics, encoding: otlp_json}
+    logs: {topic: opspilot.telemetry.logs, encoding: otlp_json}
+    traces: {topic: opspilot.telemetry.traces, encoding: otlp_json}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/jaeger]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/logs, batch]
+      exporters: [otlphttp/loki]
+    metrics/estate:
+      receivers: [otlp/estate]
+      processors: [memory_limiter, batch]
+      exporters: [kafka/estate]
+    logs/estate:
+      receivers: [otlp/estate]
+      processors: [memory_limiter, batch]
+      exporters: [kafka/estate]
+    traces/estate:
+      receivers: [otlp/estate]
+      processors: [memory_limiter, batch]
+      exporters: [kafka/estate]

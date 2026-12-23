@@ -1,0 +1,23 @@
+<!-- Author: Animesh Kumar Dubey -->
+<!-- The agents, their tools and the evidence explorer read as this user, who can change nothing. -->
+<clickhouse>
+  <users>
+    <reader>
+      <password from_env="CLICKHOUSE_READER_PASSWORD"/>
+      <networks><ip>::/0</ip></networks>
+      <profile>reader</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT SELECT ON opspilot.*</query>
+      </grants>
+    </reader>
+  </users>
+  <profiles>
+    <reader>
+      <readonly>2</readonly>
+      <max_execution_time>10</max_execution_time>
+      <max_memory_usage>1000000000</max_memory_usage>
+      <max_rows_to_read>200000000</max_rows_to_read>
+    </reader>
+  </profiles>
+</clickhouse>

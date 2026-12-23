@@ -1,36 +1,472 @@
 # Author: Animesh Kumar Dubey
+# The whole platform on one machine. People come in through the gateway only: the console and the API
+# share http://localhost:3000. The tools below are bound to this machine, and services inside have no
+# published ports: docker-compose.test.yml opens some for the checks, and docker-compose.faults.yml puts
+# Toxiproxy between services for the failure tests. It runs without any key or account: the language
+# model is a scripted stand-in unless .env sets MODEL_ROUTES=openai and the keys. The services that break
+# and are repaired live in a sandbox, and nothing outside this machine is ever changed.
+x-otel: &otel
+  OTEL_ENABLED: "true"
+  OTEL_LOGS_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+
+x-python: &python
+  build: ./services/python
+  image: opspilot-agents:local
+  restart: unless-stopped
+
+x-worker: &worker
+  <<: *python
+  healthcheck:
+    disable: true
+  stop_grace_period: 30s
+
+x-stores: &stores
+  <<: *otel
+  DATABASE_URL: postgresql://opspilot:opspilot-local-only@postgres:5432/opspilot
+  REDIS_URL: redis://redis:6379/0
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  NEO4J_URL: bolt://neo4j:7687
+  NEO4J_PASSWORD: opspilot-local-only
+  CLICKHOUSE_URL: http://opspilot:opspilot-local-only@clickhouse:8123/opspilot
+  OIDC_ISSUER_URI: http://localhost:8084/realms/opspilot
+  OIDC_JWK_SET_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/certs
+  OIDC_TOKEN_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/token
+  # pgvector in PostgreSQL. For Pinecone set VECTOR_STORE=pinecone and the two settings below in .env.
+  VECTOR_STORE: ${VECTOR_STORE:-pgvector}
+  PINECONE_INDEX: ${PINECONE_INDEX:-}
+  PINECONE_API_KEY: ${PINECONE_API_KEY:-}
+  # Delta files in a volume, unless .env names a Databricks workspace.
+  LAKEHOUSE_URL: /data/lakehouse
+  DATABRICKS_HOST: ${DATABRICKS_HOST:-}
+  DATABRICKS_HTTP_PATH: ${DATABRICKS_HTTP_PATH:-}
+  DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:-}
+  DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:-}
+
+# The agent service and the tools read ClickHouse as a user who can change nothing.
+x-reader: &reader
+  <<: *stores
+  CLICKHOUSE_URL: http://reader:reader-local-only@clickhouse:8123/opspilot
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_DB: portfolio
-      POSTGRES_USER: portfolio
-      POSTGRES_PASSWORD: local-only-change-me
-    ports: ["5432:5432"]
+      POSTGRES_DB: opspilot
+      POSTGRES_USER: opspilot
+      POSTGRES_PASSWORD: opspilot-local-only
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opspilot -d opspilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    image: redpandadata/redpanda:v24.3.8
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      # "faulty" is only used by the failure tests: it sends clients back through Toxiproxy.
+      - --kafka-addr
+      - internal://0.0.0.0:9092,faulty://0.0.0.0:9093
+      - --advertise-kafka-addr
+      - internal://kafka:9092,faulty://toxiproxy:9093
+    volumes: ["kafka-data:/var/lib/redpanda/data"]
+    healthcheck:
+      # rpk pads its columns, so match any spacing after "Healthy:".
+      test: ["CMD-SHELL", "rpk cluster health | grep -Eq 'Healthy:[[:space:]]+true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  topics:
+    <<: *python
+    command: ["python", "-m", "app.topics"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # Metrics, logs and traces of the watched services.
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_DB: opspilot
+      CLICKHOUSE_USER: opspilot
+      CLICKHOUSE_PASSWORD: opspilot-local-only
+      CLICKHOUSE_READER_PASSWORD: reader-local-only
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./infra/clickhouse/reader.xml:/etc/clickhouse-server/users.d/reader.xml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Which service calls which.
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/opspilot-local-only
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
+      NEO4J_dbms_usage__report_enabled: "false"
+    volumes: ["neo4j-data:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7474 >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  # Object storage with a lock, for the audit files.
+  archive:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-dir=/data", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=20", "-ip.bind=0.0.0.0"]
+    volumes: ["archive-data:/data", "./infra/archive/s3.json:/etc/seaweedfs/s3.json:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8333/status || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The bucket needs its lock from the start.
+  archive-bucket:
+    image: chrislusf/seaweedfs:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["echo 's3.bucket.create -name=opspilot-audit -withLock' | weed shell -master=archive:9333 2>&1 | tee /dev/stderr | grep -qE 'created|exist'"]
+    depends_on:
+      archive:
+        condition: service_healthy
+
+  # Decides whether a change is allowed, and how many people have to agree.
+  policy:
+    image: openpolicyagent/opa:1.23.3
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--disable-telemetry", "--log-level=error", "--ignore=*_test.rego", "/policy"]
+    volumes: ["./policy:/policy:ro"]
+    restart: unless-stopped
+
+  # Decides which provider and model answers the agents, and holds the providers' keys.
+  ai-gateway:
+    image: envoyproxy/ai-gateway-cli:v1.3.0
+    command: ["run", "/models.yaml"]
+    volumes: ["./infra/models/${MODEL_ROUTES:-reference}.yaml:/models.yaml:ro"]
+    environment:
+      PRIMARY_HOST: ${PRIMARY_HOST:-api.openai.com}
+      PRIMARY_MODEL: ${PRIMARY_MODEL:-gpt-4o-mini}
+      PRIMARY_API_KEY: ${OPENAI_API_KEY:-none}
+      BACKUP_HOST: ${BACKUP_HOST:-api.openai.com}
+      BACKUP_MODEL: ${BACKUP_MODEL:-gpt-4.1-mini}
+      BACKUP_API_KEY: ${BACKUP_API_KEY:-${OPENAI_API_KEY:-none}}
+    restart: unless-stopped
+    depends_on:
+      reference-model:
+        condition: service_healthy
+
+  # A scripted stand-in for a model provider: follows the rules, understands nothing, costs nothing.
+  reference-model:
+    <<: *python
+    command: ["python", "-m", "app.reference"]
+    environment:
+      REFERENCE_DELAY_SECONDS: ${REFERENCE_DELAY_SECONDS:-0.4}
+
+  # The tools of the agents (MCP). They can only read.
+  tools:
+    <<: *python
+    command: ["uvicorn", "--factory", "app.tools:create_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      <<: *reader
+      OIDC_AUDIENCE: opspilot-tools
+    depends_on: &reader-needs
+      telemetry-worker:
+        condition: service_started
+      investigator:
+        condition: service_started
+
+  # Evidence, logs, the map of services, runbooks and reports. Called by the API only.
+  agent-service:
+    <<: *python
+    environment: *reader
+    volumes: ["lakehouse-data:/data"]
+    depends_on: *reader-needs
+
+  # Metrics, logs and traces from Kafka to ClickHouse.
+  telemetry-worker:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "telemetry"]
+    environment: *stores
+    depends_on: &worker-needs
+      topics:
+        condition: service_completed_successfully
+      clickhouse:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+  # Services to the map, and what was deployed or changed next to the signals.
+  catalog-worker:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "catalog"]
+    environment: *stores
+    depends_on: *worker-needs
+
+  # The agents' investigations, three at a time.
+  investigator:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "investigations"]
+    environment:
+      <<: *stores
+      SERVICE_CLIENT_ID: opspilot-agents
+      SERVICE_CLIENT_SECRET: local-agents-secret
+      TOOLS_URL: http://tools:8000/mcp
+      MODEL_URL: http://ai-gateway:1975/v1
+      TOKENS_PER_TENANT_HOUR: ${TOKENS_PER_TENANT_HOUR:-200000}
+    depends_on:
+      <<: *worker-needs
+      ai-gateway:
+        condition: service_started
+
+  # Every event to the lakehouse, for the reports.
+  history-worker:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "history"]
+    environment: *stores
+    volumes: ["lakehouse-data:/data"]
+    depends_on: *worker-needs
+
+  # Asks the trained model about every service and raises an alert when its signals look unusual.
+  anomaly-watcher:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "anomalies"]
+    environment:
+      <<: *reader
+      PLATFORM_URL: http://gateway:8080
+      SOURCE_NAME: anomaly-model
+      SOURCE_SECRET: local-anomaly-secret
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  opspilot-api:
+    build: ./services/java
+    image: opspilot-api:local
+    environment:
+      <<: *otel
+      JDBC_DATABASE_URL: jdbc:postgresql://postgres:5432/opspilot
+      DATABASE_USER: opspilot
+      DATABASE_PASSWORD: opspilot-local-only
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OIDC_ISSUER_URI: http://localhost:8084/realms/opspilot
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/certs
+      OIDC_TOKEN_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/token
+      AGENT_SERVICE_URL: http://agent-service:8000
+      AGENT_SERVICE_CLIENT_REGISTRATION: agent-service
+      SERVICE_CLIENT_SECRET: local-service-secret
+      POLICY_URL: http://policy:8181
+      SANDBOX_URL: http://sandbox:8092
+      # Only for this machine. "python -m app.signing" in services/sandbox writes a new pair.
+      COMMAND_PRIVATE_KEY: MC4CAQAwBQYDK2VwBCIEIG9wc3BpbG90LWxvY2FsLW9ubHktY29tbWFuZC1rZXkh
+      SAGA_EXECUTOR_ID: opspilot-api-0
+      # Shorter waits than in real life, so that a demonstration takes minutes.
+      CHANGE_SETTLE: ${CHANGE_SETTLE:-PT15S}
+      CHANGE_CHECK_EVERY: ${CHANGE_CHECK_EVERY:-PT5S}
+      CLOSE_WHEN_QUIET_FOR: ${CLOSE_WHEN_QUIET_FOR:-PT3M}
+      AUDIT_ARCHIVE_ENABLED: "true"
+      AUDIT_S3_ENDPOINT: http://archive:8333
+      AUDIT_S3_PATH_STYLE: "true"
+      # A day here, so that you can clean up. The default is seven years.
+      AUDIT_KEEP_FOR: P1D
+      AWS_ACCESS_KEY_ID: local-audit
+      AWS_SECRET_ACCESS_KEY: local-audit-secret
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      topics:
+        condition: service_completed_successfully
+      archive-bucket:
+        condition: service_completed_successfully
+      policy:
+        condition: service_started
+    healthcheck:
+      # The JRE image has no curl, so bash's /dev/tcp asks the readiness probe directly.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  console:
+    build: ./frontend
+    image: opspilot-console:local
+    environment:
+      OIDC_URL: http://localhost:8084
+
+  gateway:
+    build: ./services/gateway
+    image: opspilot-gateway:local
+    environment:
+      <<: *otel
+      API_URL: http://opspilot-api:8080
+      CONSOLE_URL: http://console:8080
+      REDIS_URL: redis://redis:6379/0
+      OIDC_ISSUER_URI: http://localhost:8084/realms/opspilot
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/certs
+      LIMIT_SOURCE_RATE: ${LIMIT_SOURCE_RATE:-100}
+      LIMIT_SOURCE_BURST: ${LIMIT_SOURCE_BURST:-200}
+    ports: ["3000:8080"]
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      opspilot-api:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      console:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # Made-up services that send telemetry, break now and then, and carry out approved changes. It has the
+  # public half of the command key only.
+  sandbox:
+    build: ./services/sandbox
+    image: opspilot-sandbox:local
+    environment:
+      COMMAND_PUBLIC_KEY: MCowBQYDK2VwAyEA6i6iUG6iJBXxyu0OBIKY54GpRLILB6ofct40Gs60bLQ=
+      PLATFORM_URL: http://gateway:8080
+      SOURCE_NAME: estate
+      SOURCE_SECRET: local-estate-secret
+      TELEMETRY_URL: http://otel-collector:4319
+      TICK_SECONDS: "5"
+      # It begins with two ordinary hours, so that the agents know what is usual.
+      HISTORY_MINUTES: "120"
+      # Something breaks this often, once everything is well. 0 leaves it to you: see the README.
+      FAULT_EVERY_SECONDS: ${FAULT_EVERY_SECONDS:-600}
+      CONTROL_ENABLED: "true"
+    volumes: ["sandbox-data:/data"]
+    ports: ["127.0.0.1:8092:8092"]
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
-    command: start-dev --import-realm
+    image: keycloak/keycloak:26.8.4
+    # Browsers reach Keycloak on localhost: Keycloak's sign-in cookies are marked Secure, and
+    # browsers only accept Secure cookies over plain HTTP from localhost.
+    command: ["start-dev", "--http-port=8080", "--hostname=http://localhost:8084", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-    ports: ["8081:8080"]
-    volumes:
-      - ./keycloak/realm-export.json:/opt/keycloak/data/import/portfolio-realm.json:ro
-  ai-service:
-    build: ./services/python
-    ports: ["8000:8000"]
-  java-api:
-    build: ./services/java
-    ports: ["8080:8080"]
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-local-only
+      KC_HEALTH_ENABLED: "true"
+    ports: ["127.0.0.1:8084:8080"]
+    volumes: ["./infra/keycloak/opspilot-realm.json:/opt/keycloak/data/import/opspilot-realm.json:ro"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/portfolio
-      SPRING_DATASOURCE_USERNAME: portfolio
-      SPRING_DATASOURCE_PASSWORD: local-only-change-me
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-      KEYCLOAK_JWK_URI: http://keycloak:8080/realms/portfolio/protocol/openid-connect/certs
-      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/portfolio
-    depends_on: [postgres, redis, keycloak, ai-service]
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    volumes: ["./infra/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
+    restart: unless-stopped
+    depends_on:
+      topics:
+        condition: service_completed_successfully
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
+
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./infra/observability/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./clouds/chart/files/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes: ["./infra/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    ports: ["127.0.0.1:9093:9093"]
+    depends_on: [mailpit]
+
+  # A mailbox for alerts that never sends anything out.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:8025:8025"]
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin-local-only
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: [prometheus, jaeger, loki]
+
+volumes:
+  postgres-data:
+  redis-data:
+  kafka-data:
+  clickhouse-data:
+  neo4j-data:
+  archive-data:
+  lakehouse-data:
+  sandbox-data:
+  loki-data:

@@ -1,0 +1,393 @@
+{
+  "realm": "opspilot",
+  "enabled": true,
+  "displayName": "OpsPilot Local Development",
+  "displayNameHtml": "OpsPilot <small>by Animesh Kumar Dubey</small>",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "viewer",
+        "description": "Read incidents, evidence, services and reports of the own company"
+      },
+      {
+        "name": "responder",
+        "description": "Work on incidents, ask for changes, stop all changes"
+      },
+      {
+        "name": "approver",
+        "description": "Approve or reject changes that other people asked for"
+      },
+      {
+        "name": "platform-admin",
+        "description": "Edit services and runbooks, allow changes again after a stop"
+      },
+      {
+        "name": "auditor",
+        "description": "Read the audit trail"
+      },
+      {
+        "name": "agent-caller",
+        "description": "The OpsPilot API, calling the agent service"
+      },
+      {
+        "name": "tool-reader",
+        "description": "The agents, reading through the tool server"
+      }
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"tenant\", \"displayName\": \"Company\", \"validations\": {\"length\": {\"max\": 40}}, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false}], \"groups\": []}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "opspilot-console",
+      "name": "OpsPilot console",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant",
+            "claim.name": "tenant",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience opspilot-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "opspilot-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "opspilot-api",
+      "name": "OpsPilot API, signing in as itself",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-service-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience agent-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "agent-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "opspilot-agents",
+      "name": "The agents, signing in as themselves",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-agents-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience opspilot-tools",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "opspilot-tools",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ravi",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "ravi@northwind.invalid",
+      "firstName": "Ravi",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "northwind"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "responder"
+      ]
+    },
+    {
+      "username": "mona",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "mona@northwind.invalid",
+      "firstName": "Mona",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "northwind"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "approver"
+      ]
+    },
+    {
+      "username": "theo",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "theo@northwind.invalid",
+      "firstName": "Theo",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "northwind"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "responder",
+        "approver"
+      ]
+    },
+    {
+      "username": "ada",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "ada@northwind.invalid",
+      "firstName": "Ada",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "northwind"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "platform-admin"
+      ]
+    },
+    {
+      "username": "iris",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "iris@northwind.invalid",
+      "firstName": "Iris",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "northwind"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "auditor"
+      ]
+    },
+    {
+      "username": "vera",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "vera@northwind.invalid",
+      "firstName": "Vera",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "northwind"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer"
+      ]
+    },
+    {
+      "username": "bela",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bela@southwind.invalid",
+      "firstName": "Bela",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "southwind"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "responder",
+        "approver",
+        "platform-admin",
+        "auditor"
+      ]
+    },
+    {
+      "username": "service-account-opspilot-api",
+      "enabled": true,
+      "serviceAccountClientId": "opspilot-api",
+      "realmRoles": [
+        "agent-caller"
+      ]
+    },
+    {
+      "username": "service-account-opspilot-agents",
+      "enabled": true,
+      "serviceAccountClientId": "opspilot-agents",
+      "realmRoles": [
+        "tool-reader"
+      ]
+    }
+  ]
+}

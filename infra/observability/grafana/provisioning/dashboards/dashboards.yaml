@@ -1,0 +1,8 @@
+# Author: Animesh Kumar Dubey
+apiVersion: 1
+providers:
+  - name: opspilot
+    folder: OpsPilot
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

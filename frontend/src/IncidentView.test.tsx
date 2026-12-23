@@ -14,7 +14,7 @@ const open = async (path: string, title: string) => {
   render(<App />);
   await screen.findByRole("heading", { name: title, level: 1 });
 };
-beforeEach(() => signIn("RESPONDER", "APPROVER", "PLATFORM_ADMIN", "AUDITOR"));
+beforeEach(() => signIn("responder", "approver", "platform-admin", "auditor"));
 
 const show = async (answers: (IncidentDetail | Response)[], more: Record<string, unknown[]> = {}) => {
   const api = backend({ "GET /incidents/i-1": answers, "GET /services": [services], ...more });
@@ -44,6 +44,11 @@ it("works before the agents are done and without them", async () => {
   expect(screen.getByText("The first agent has just begun.")).toBeVisible();
   expect(screen.getAllByText("Not known yet")).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "Investigate again" })).toBeNull();
+});
+
+it("says that the agents wait for the first signs", async () => {
+  await show([detail({ status: "INVESTIGATING" }, { investigations: [] })]);
+  expect(screen.getByText(/The agents start in a moment/)).toBeVisible();
 });
 
 it("takes over, changes the severity, writes a note and asks the agents again", async () => {

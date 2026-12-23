@@ -50,7 +50,8 @@ import tools.jackson.databind.JsonNode;
  * what happens when; every test uses its own company, so none sees the data of another.
  */
 @SpringBootTest(properties = {"spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
-        "opspilot.background=false", "opspilot.policy.call.minimum-calls=1000", "opspilot.policy.call.window=1000",
+        "opspilot.background=false", "opspilot.agents.look-after=PT0S",
+        "opspilot.policy.call.minimum-calls=1000", "opspilot.policy.call.window=1000",
         "opspilot.sandbox.simulate.timeout=1s", "opspilot.sandbox.simulate.minimum-calls=1000",
         "opspilot.sandbox.simulate.window=1000", "opspilot.sandbox.command.timeout=1s",
         "opspilot.sandbox.command.minimum-calls=1000", "opspilot.sandbox.command.window=1000",

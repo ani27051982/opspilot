@@ -157,6 +157,22 @@ def test_time_passes_and_faults_come_one_at_a_time(settings):
     assert sent == [1000, 1060, 1120]
 
 
+def test_it_starts_with_an_ordinary_past(settings):
+    driver = main.create_app(settings).state.driver
+    driver.clock = lambda: 10_000.0
+    sent = []
+
+    def send(_, at):
+        if not sent:
+            sent.append("away")
+            raise httpx.ConnectError("not yet")
+        sent.append(at)
+
+    driver.emitter.send = send
+    driver.remember(minutes=2, wait=0.001)
+    assert sent == ["away", 9880.0, 9910.0, 9940.0, 9970.0]
+
+
 def test_a_failed_round_is_not_the_last(settings, caplog):
     driver = main.create_app(settings).state.driver
     driver.tick, rounds = 0.001, []

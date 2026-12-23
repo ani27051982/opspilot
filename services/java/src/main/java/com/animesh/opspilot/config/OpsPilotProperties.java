@@ -24,10 +24,11 @@ public record OpsPilotProperties(Map<String, Source> sources, Alerts alerts, Age
     }
 
     /**
+     * @param lookAfter so long the agents wait after the first alert, so that its neighbours are there too
      * @param deadline after this time without an answer, a person takes over
      * @param restAfter so many failures in a row, and new incidents go to a person at once
      */
-    public record Agents(boolean enabled, Duration deadline, int restAfter, Duration restFor, URI baseUrl,
+    public record Agents(boolean enabled, Duration lookAfter, Duration deadline, int restAfter, Duration restFor, URI baseUrl,
             String clientRegistration, Call read, Call report) {
     }
 

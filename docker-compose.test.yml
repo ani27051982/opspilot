@@ -1,0 +1,28 @@
+# Author: Animesh Kumar Dubey
+# Opens the inner services on this machine, for the end-to-end, load and failure tests only.
+services:
+  postgres:
+    ports: ["127.0.0.1:5437:5432"]
+  archive:
+    ports: ["127.0.0.1:8333:8333"]
+  loki:
+    ports: ["127.0.0.1:3100:3100"]
+  reference-model:
+    ports: ["127.0.0.1:8002:8000"]
+  policy:
+    ports: ["127.0.0.1:8181:8181"]
+  # The tests break things themselves.
+  sandbox:
+    environment:
+      FAULT_EVERY_SECONDS: "0"
+  # So that nobody has to wait for the clock.
+  opspilot-api:
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      OPSPILOT_EVERY_ARCHIVE: PT15S
+      CHANGE_SETTLE: PT10S
+      CHANGE_CHECK_EVERY: PT3S
+      CLOSE_WHEN_QUIET_FOR: PT45S
+      ALERT_GROUP_WITHIN: PT2M
+      AGENTS_LOOK_AFTER: PT20S
+      AGENT_REST_FOR: PT30S

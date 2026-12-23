@@ -108,7 +108,7 @@ function Edit({ service, all, reload }: { service: Service; all: Service[]; relo
   const [tier, setTier] = useState(service.tier);
   const [dependsOn, setDependsOn] = useState(service.dependsOn);
   const { busy, error, run } = useAction();
-  if (!has("PLATFORM_ADMIN"))
+  if (!has("platform-admin"))
     return (
       <Panel kicker="IN THE CATALOG" title={service.name}>
         <p>Team {service.team}, tier {service.tier}. Calls {service.dependsOn.join(", ") || "nobody"}.</p>

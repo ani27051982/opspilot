@@ -24,7 +24,7 @@ export function Runbooks() {
         </Loaded>
       </Panel>
       <Panel kicker="EVERY VERSION IS IN THE AUDIT TRAIL" title="Write a runbook">
-        {has("PLATFORM_ADMIN") ? <Write reload={live.reload} /> : <p className="quiet">A platform admin can write runbooks.</p>}
+        {has("platform-admin") ? <Write reload={live.reload} /> : <p className="quiet">A platform admin can write runbooks.</p>}
       </Panel>
     </div>
   );

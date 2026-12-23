@@ -118,7 +118,7 @@ public class Alerts {
         timeline.add(incident.id(), Kind.ALERT, source.name(),
                 report.service() + ": " + report.name() + ". " + report.summary());
         if (open.isEmpty()) {
-            investigations.start(incident, AuditTrail.SYSTEM);
+            investigations.opened(incident);
         } else {
             incidents.quiet(incident.id(), null);
             if (severity.compareTo(incident.severity()) < 0) {

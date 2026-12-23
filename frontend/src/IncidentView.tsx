@@ -36,7 +36,7 @@ function About({ item, reload }: { item: IncidentDetail; reload: Reload }) {
   const { incident } = item;
   const { busy, error, run } = useAction();
   const send = (path: string, body?: unknown) => run(async () => { await post(`/incidents/${incident.id}/${path}`, body); await reload(); });
-  const mine = has("RESPONDER") && incident.status !== "CLOSED";
+  const mine = has("responder") && incident.status !== "CLOSED";
   const facts = [
     ["Service", <a key="s" href={`#/evidence/${incident.service}`}>{incident.service}</a>],
     ["Starts in", incident.rootService ?? "Not known yet"],
@@ -95,7 +95,7 @@ function Closing({ id, cause, reload }: { id: string; cause: string | null; relo
 function Investigation({ item, reload }: { item: IncidentDetail; reload: Reload }) {
   const { busy, error, run } = useAction();
   const latest = item.investigations[0];
-  const again = has("RESPONDER") && item.incident.status !== "CLOSED" && latest?.status !== "RUNNING" && (
+  const again = has("responder") && item.incident.status !== "CLOSED" && item.incident.status !== "INVESTIGATING" && (
     <button type="button" className="plain" disabled={busy} onClick={() => run(async () => { await post(`/incidents/${item.incident.id}/investigations`); await reload(); })}>
       Investigate again
     </button>
@@ -103,7 +103,7 @@ function Investigation({ item, reload }: { item: IncidentDetail; reload: Reload 
   return (
     <Panel kicker="ADVICE, NOT A DECISION" title="Investigation" side={again}>
       <Refusal text={error} />
-      {latest ? <RunText run={latest} /> : <p className="quiet">Nobody has asked the agents yet.</p>}
+      {latest ? <RunText run={latest} /> : <p className="quiet">{item.incident.status === "INVESTIGATING" ? "The agents start in a moment, once the first signs are together." : "Nobody has asked the agents yet."}</p>}
       {item.investigations.length > 1 && (
         <details>
           <summary>Earlier investigations</summary>
@@ -171,7 +171,7 @@ function Found({ result }: { result: Result }) {
 function Changing({ item, reload }: { item: IncidentDetail; reload: Reload }) {
   const proposal = item.investigations[0]?.result?.proposal ?? undefined;
   const running = item.changes.some((change) => change.finishedAt === null);
-  const open = has("RESPONDER") && item.incident.status !== "CLOSED" && !running;
+  const open = has("responder") && item.incident.status !== "CLOSED" && !running;
   return (
     <Panel kicker="TRIED, APPROVED, CHECKED" title="Changes">
       {item.changes.length === 0 && !open && <p className="quiet">Nobody asked for a change.</p>}
@@ -203,7 +203,7 @@ function History({ item, reload }: { item: IncidentDetail; reload: Reload }) {
   return (
     <Panel kicker="WHAT HAPPENED" title="History">
       <Refusal text={error} />
-      {has("RESPONDER") && (
+      {has("responder") && (
         <form onSubmit={(event) => { event.preventDefault(); void run(async () => { await post(`/incidents/${item.incident.id}/notes`, { text: text.trim() }); setText(""); await reload(); }); }}>
           <label>Write something down<textarea rows={2} maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} /></label>
           <button type="submit" className="plain" disabled={busy || !text.trim()}>Add</button>

@@ -1,0 +1,113 @@
+# Author: Animesh Kumar Dubey
+# Model routes to OpenAI and to any second provider with an OpenAI-compatible address.
+# The agents ask for "agent-primary" and "agent-backup"; this file decides which
+# provider and model that is, and adds the provider's key, so the agents never hold one. Switching
+# from the first model to the second is the agents' job (services/python/app/model.py), because
+# this version sends a retry to the second provider with the first provider's key and model name.
+# Prometheus reads tokens and latency per model from port 1064.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata: {name: aigw-run}
+spec: {controllerName: gateway.envoyproxy.io/gatewayclass-controller}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: aigw-run, namespace: default}
+spec:
+  gatewayClassName: aigw-run
+  listeners:
+    - {name: http, protocol: HTTP, port: 1975}
+  infrastructure:
+    parametersRef: {group: gateway.envoyproxy.io, kind: EnvoyProxy, name: envoy-ai-gateway}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata: {name: envoy-ai-gateway, namespace: default}
+spec:
+  logging: {level: {default: error}}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIGatewayRoute
+metadata: {name: models, namespace: default}
+spec:
+  parentRefs:
+    - {name: aigw-run, kind: Gateway, group: gateway.networking.k8s.io}
+  rules:
+    - matches:
+        - headers: [{type: Exact, name: x-ai-eg-model, value: agent-primary}]
+      timeouts: {request: 60s}
+      backendRefs:
+        - {name: primary, modelNameOverride: "${PRIMARY_MODEL}"}
+    - matches:
+        - headers: [{type: Exact, name: x-ai-eg-model, value: agent-backup}]
+      timeouts: {request: 60s}
+      backendRefs:
+        - {name: backup, modelNameOverride: "${BACKUP_MODEL}"}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIServiceBackend
+metadata: {name: primary, namespace: default}
+spec:
+  schema: {name: OpenAI, prefix: /v1}
+  backendRef: {name: primary, kind: Backend, group: gateway.envoyproxy.io}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata: {name: primary, namespace: default}
+spec:
+  endpoints: [{fqdn: {hostname: "${PRIMARY_HOST}", port: 443}}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata: {name: primary-tls, namespace: default}
+spec:
+  targetRefs: [{group: gateway.envoyproxy.io, kind: Backend, name: primary}]
+  validation: {wellKnownCACertificates: System, hostname: "${PRIMARY_HOST}"}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: BackendSecurityPolicy
+metadata: {name: primary-key, namespace: default}
+spec:
+  targetRefs: [{group: aigateway.envoyproxy.io, kind: AIServiceBackend, name: primary}]
+  type: APIKey
+  apiKey: {secretRef: {name: primary-key, namespace: default}}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: primary-key, namespace: default}
+type: Opaque
+stringData: {apiKey: "${PRIMARY_API_KEY}"}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: AIServiceBackend
+metadata: {name: backup, namespace: default}
+spec:
+  schema: {name: OpenAI, prefix: /v1}
+  backendRef: {name: backup, kind: Backend, group: gateway.envoyproxy.io}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata: {name: backup, namespace: default}
+spec:
+  endpoints: [{fqdn: {hostname: "${BACKUP_HOST}", port: 443}}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata: {name: backup-tls, namespace: default}
+spec:
+  targetRefs: [{group: gateway.envoyproxy.io, kind: Backend, name: backup}]
+  validation: {wellKnownCACertificates: System, hostname: "${BACKUP_HOST}"}
+---
+apiVersion: aigateway.envoyproxy.io/v1beta1
+kind: BackendSecurityPolicy
+metadata: {name: backup-key, namespace: default}
+spec:
+  targetRefs: [{group: aigateway.envoyproxy.io, kind: AIServiceBackend, name: backup}]
+  type: APIKey
+  apiKey: {secretRef: {name: backup-key, namespace: default}}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: backup-key, namespace: default}
+type: Opaque
+stringData: {apiKey: "${BACKUP_API_KEY}"}

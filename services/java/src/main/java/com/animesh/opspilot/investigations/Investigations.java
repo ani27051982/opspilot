@@ -99,6 +99,27 @@ public class Investigations {
         return true;
     }
 
+    /** The first alert seldom tells much, so the agents wait until its neighbours are there too. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void opened(Incident incident) {
+        if (settings.lookAfter().isZero() || !settings.enabled() || resting()) {
+            start(incident, AuditTrail.SYSTEM);
+        } else {
+            incidents.moveTo(incident.id(), Status.INVESTIGATING, clock.instant());
+        }
+    }
+
+    /** Sends the agents to every new incident that has waited long enough. Returns how many there were. */
+    @Transactional
+    public int begin() {
+        List<UUID> due = sql.sql("SELECT id FROM incident WHERE status = 'INVESTIGATING' AND opened_at <= ? "
+                + "AND NOT EXISTS (SELECT 1 FROM investigation WHERE incident_id = incident.id) ORDER BY opened_at LIMIT 50 "
+                + "FOR UPDATE SKIP LOCKED").param(Outbox.utc(clock.instant().minus(settings.lookAfter())))
+                .query(UUID.class).list();
+        due.forEach(id -> start(incidents.lock(id), AuditTrail.SYSTEM));
+        return due.size();
+    }
+
     /** A person asks for another look, for example after new signs came in. */
     @Transactional
     public void again(Caller person, UUID id) {

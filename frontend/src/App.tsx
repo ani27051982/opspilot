@@ -23,9 +23,9 @@ const PAGES: Page[] = [
   { path: "services", name: "Services", sign: "⛁", title: "Which service calls which", show: (id) => <Services chosen={id} /> },
   { path: "runbooks", name: "Runbooks", sign: "▤", title: "What to do when", show: () => <Runbooks /> },
   { path: "reports", name: "Reports", sign: "◫", title: "How reliable the services were", show: () => <Reports /> },
-  { path: "audit", name: "Audit trail", sign: "⛓", title: "Who did what, and when", show: () => <Audit />, only: "AUDITOR" },
+  { path: "audit", name: "Audit trail", sign: "⛓", title: "Who did what, and when", show: () => <Audit />, only: "auditor" },
 ];
-const PEOPLE = ["RESPONDER", "APPROVER", "PLATFORM_ADMIN", "AUDITOR"];
+const PEOPLE = ["responder", "approver", "platform-admin", "auditor"];
 
 const place = () => window.location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
 
