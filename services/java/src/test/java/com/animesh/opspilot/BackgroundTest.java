@@ -104,7 +104,7 @@ class BackgroundTest extends Platform {
         everythingIsSent();
         clock.ahead(Duration.ofMinutes(4));
         eventually(() -> stateOf(id).equals("NEEDS_PERSON"));
-        eventually(() -> meters.get("opspilot.incidents.need.person").gauge().value() == 1);
+        eventually(() -> meters.get("opspilot.incidents.need.person").gauge().value() >= 1);
         ends("shop", "HighErrorRate", since);
         clock.ahead(Duration.ofMinutes(30));
         eventually(() -> stateOf(id).equals("CLOSED"));

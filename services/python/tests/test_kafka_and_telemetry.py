@@ -197,3 +197,5 @@ def test_traces_metrics_and_logs_reach_the_collector(monkeypatch, with_logs):
         assert line.log_record.trace_id
     points = {p.attributes["of"]: p.value for p in names["opspilot_worker_idle_seconds"].data.data_points}
     assert 0 <= points["w"] < 5
+    up = names["opspilot_up"].data.data_points[0]
+    assert (up.attributes["of"], up.value) == ("opspilot-agents", 1.0), "also when nobody calls it"

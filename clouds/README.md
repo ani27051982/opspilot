@@ -17,7 +17,7 @@ to a real cloud account, and doing so costs money.** The defaults make a small e
 
 ```bash
 kind create cluster
-for part in api:services/java gateway:services/gateway risk:services/python console:frontend simulator:services/simulator warehouse:infra/warehouse; do
+for part in api:services/java gateway:services/gateway agents:services/python sandbox:services/sandbox console:frontend; do
   docker build -t "opspilot-${part%%:*}:ci" "${part#*:}" && kind load docker-image "opspilot-${part%%:*}:ci"
 done
 clouds/kind/install.sh
@@ -29,14 +29,25 @@ clouds/kind/install.sh
    `terraform init`, `terraform plan`, `terraform apply`. Read [backend.tf](aws/terraform/backend.tf) first:
    the state holds passwords.
 2. Install in the cluster: External Secrets Operator, a controller for the Kubernetes Gateway API (Azure and
-   AWS), an OpenTelemetry Collector and a Keycloak. The top of `helm/values.yaml` names them.
-3. Give the secrets `rail-signing-secret` and `snowflake-password` their values in the cloud's secret store.
-   Terraform makes all the others.
-4. Import [the realm](../infra/keycloak/opspilot-realm.json) into Keycloak without its users, and give the
-   client `opspilot-api` the secret `service-client-secret`.
-5. Build the images, push them to `registry_url` with the tag `0.2.0`, and replace each `<placeholder>` in
-   `helm/values.yaml` with the `terraform output` of that name.
-6. `helm upgrade --install opspilot clouds/chart -n opspilot --create-namespace -f clouds/<cloud>/helm/values.yaml`
+   AWS), an OpenTelemetry Collector and a Keycloak. The top of `helm/values.yaml` names them. The collector
+   brings the telemetry of the watched services to Kafka, like the pipelines `.../estate` in
+   [this example](../infra/observability/otel-collector.yaml).
+3. Make a database in ClickHouse Cloud with two users, one of them [read-only](../infra/clickhouse/reader.xml), a
+   database in Neo4j Aura, and a SQL warehouse with a service principal in Databricks. All three run on each of
+   the clouds.
+4. Run `python -m app.signing` in `services/sandbox`. It prints a pair of keys for the commands.
+5. Give these secrets their values in the cloud's secret store: `command-private-key`, `clickhouse-password`,
+   `clickhouse-reader-password`, `neo4j-password`, `databricks-client-secret`, `primary-model-key` and
+   `backup-model-key`. Terraform makes all the others.
+6. Import [the realm](../infra/keycloak/opspilot-realm.json) into Keycloak without its users, and give the clients
+   `opspilot-api` and `opspilot-agents` the secrets `service-client-secret` and `agents-client-secret`.
+7. Build the images, push them to `registry_url` with the tag `0.2.0`, and replace each `<placeholder>` in
+   `helm/values.yaml`: most are the `terraform output` of that name, the others come from steps 3 and 4.
+8. `helm upgrade --install opspilot clouds/chart -n opspilot --create-namespace -f clouds/<cloud>/helm/values.yaml`
+
+Your monitoring sends alerts to `/api/v1/alerts` and signs them with `monitoring-source-secret`, as `Source` in
+[platform_client.py](../infra/e2e/platform_client.py) does. Deployments that OpsPilot may change need the label
+`opspilot.dev/sandbox=true` and a place in the namespace `opspilot-sandbox`.
 
 After a change to the chart run `clouds/check_chart.sh write`. CI refuses manifests that are out of date.
 

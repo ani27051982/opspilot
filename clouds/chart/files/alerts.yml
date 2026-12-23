@@ -1,13 +1,14 @@
 # Author: Animesh Kumar Dubey
 # Critical alerts are mailed at once, warnings are grouped (infra/observability/alertmanager.yml).
 # A breaker tries again every few seconds, so "open in the last minute" keeps its alert from flickering.
+# The agents rest only while incidents come in, and a warning is mailed after 30 seconds: two minutes there.
 # absent() can only watch a name it is given, so a new service needs its own line in ServiceDown. The alert
 # is itself a series with the job's name, so ALERTS is left out, or it would end the alert at once.
 groups:
   - name: opspilot-incidents
     rules:
       - alert: AgentBreakerOpen
-        expr: max(opspilot_agents_resting) == 1
+        expr: max(max_over_time(opspilot_agents_resting[2m])) == 1
         labels: {severity: warning}
         annotations:
           summary: "The agents do not answer, so new incidents go to people at once"

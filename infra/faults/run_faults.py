@@ -143,6 +143,8 @@ def approve(identity: str) -> None:
 
 def model_away() -> None:
     """Without a language model the agents cannot think, so people get the incidents at once."""
+    before = advised(ravi, incident("ledger-stream", "WithModel"), needs="NEEDS_PERSON")["investigations"][0]
+    check(before["result"], "and they answer")
     since = time.time()
     with stopped("ai-gateway"):
         found = [incident(service, "NoModel") for service in APART[:4]]

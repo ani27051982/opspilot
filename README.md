@@ -3,107 +3,148 @@
 # OpsPilot
 
 [![CI](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
-[![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-python.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
 [![Java coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-java.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
+[![Gateway coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-gateway.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
+[![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-python.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
+[![Sandbox coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-sandbox.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
 [![Frontend coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/opspilot/badges/coverage-frontend.json)](https://github.com/ani27051982/opspilot/actions/workflows/ci.yml)
-[![Java 21](https://img.shields.io/badge/Java-21-orange?logo=openjdk)](https://openjdk.org/)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)](https://python.org/)
-[![Docker](https://img.shields.io/badge/Docker-supported-2496ED?logo=docker&logoColor=white)](https://docker.com/)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-supported-326CE5?logo=kubernetes&logoColor=white)](https://kubernetes.io/)
-[![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript-61DAFB?logo=react&logoColor=black)](frontend/README.md)
 
-Evidence-first incident intelligence, simulation, and governed remediation. Java APIs manage identity, incident cases, policy, approvals, and action boundaries. Python agents correlate telemetry, rank hypotheses, retrieve cited runbooks, and simulate proposed changes. Production changes require an explicitly approved, signed command.
+When services fail, OpsPilot turns a storm of alerts into one incident. Agents read the metrics, logs, traces
+and deployments, find the cause, and advise a change with the evidence for it. **A change runs only after a
+policy allows it, a simulation shows that it helps and a second person approves it.** If the service is not
+well afterwards, the change is undone.
 
-## Author
+**Author:** Animesh Kumar Dubey · [GitHub profile](https://github.com/ani27051982)
 
-**Animesh Kumar Dubey** · [GitHub profile](https://github.com/ani27051982)
+> The services that fail here are made up. Changes reach only this sandbox, or one namespace of a cluster
+> that you choose.
 
-> Portfolio implementation. Use synthetic telemetry and isolated sandbox clusters; do not connect this demo to production systems.
+![An incident with its cause, the evidence and the advised change](https://raw.githubusercontent.com/ani27051982/opspilot/pictures/incident.png)
 
-## Cloud implementations
+## Run it
 
-| Cloud | Architecture | Deployment code |
+You need Docker with about 10 GB of memory, and nothing else: no key and no account.
+
+```bash
+docker compose up --build --wait
+```
+
+Open <http://localhost:3000>. Everyone's password is `local-demo-only`.
+
+| Sign in as | May |
+|---|---|
+| `ravi` | work on incidents, ask for a change, stop all changes |
+| `mona` | approve or reject a change |
+| `theo` | both, but never approve an own request |
+| `ada` | edit services and runbooks, allow changes again |
+| `iris` | read the audit trail |
+| `vera` | look |
+| `bela` | everything, for another company that sees nothing of the first |
+
+Something breaks every ten minutes. To break something now, choose `BAD_DEPLOY`, `POOL_EXHAUSTED`,
+`MEMORY_LEAK`, `TRAFFIC_SPIKE`, `CONSUMER_LAG` or `DEPENDENCY_DOWN`:
+
+```bash
+curl localhost:8092/control/faults -H 'Content-Type: application/json' -d '{"kind": "BAD_DEPLOY"}'
+```
+
+Ask for the advised change as `ravi`, then approve it as `mona` in a private window. Grafana is on
+<http://localhost:3001>, Jaeger on <http://localhost:16686>, and the operators' mailbox on
+<http://localhost:8025>.
+
+The agents talk to a scripted stand-in for a language model. For real models, copy `.env.example` to `.env`.
+
+## What it does
+
+| | |
+|---|---|
+| **Takes alerts and deployments** | Signed, once each. Alerts of services that call each other become one incident |
+| **Notices by itself** | A PyTorch model watches the signals of every service and raises an alert when they look unusual |
+| **Investigates** | A LangGraph supervisor sends specialists: triage, correlation, hypothesis, runbook, planner. They read through MCP tools that cannot write |
+| **Proves it** | Every claim names facts that a person can open. A guard refuses an advice with made-up facts, too little evidence or a change that is not on the list |
+| **Changes safely** | Roll back, restart, scale or set a value. A policy decides, the sandbox tries it, another person approves, and a signed command runs once |
+| **Takes it back** | When the service is not well, or when nobody knows whether the command arrived |
+| **Shows the evidence** | Signals with deployments marked, logs, calls, a map of who notices a failure, runbooks |
+| **Keeps the records** | A chained audit trail, locked files in object storage, and reliability reports from Databricks |
+
+## How it is built
+
+![Architecture](docs/architecture/hld.png)
+
+Java 21 and Spring Boot 4.2 for the gateway and the API, Python 3.12 for agents and workers, Rego for the
+policy, React for the console. [docs/design.md](docs/design.md) explains the parts, the tables, each flow and
+why it is made this way, with a low-level diagram for each.
+
+**When something breaks in OpsPilot itself**, this happens. Each row is a failure test that runs on every push
+to `main`:
+
+| Broken | What people get |
+|---|---|
+| Language models away | Incidents go to people. After three failures they go there at once |
+| Answer to a command lost | The change is taken back, once |
+| Undo fails three times | The change says that a person has to look, and operators get a mail |
+| Policy away | Every change is refused, also one that was approved already |
+| Sandbox away | No change can be tried, so none gets to an approval |
+| API killed while a change waits | The change still waits, and runs once after its approval |
+| Kafka away | Alerts are taken and people work. The agents get their work later |
+| Redis away | Requests pass without limits, and repeated alerts are still found |
+| Database away | No alert is confirmed that was not stored. The same key works again afterwards |
+
+## Tests
+
+| Kind | What | Where |
 |---|---|---|
-| AWS | [View architecture](docs/architecture/aws.png) | [Terraform, Kubernetes, and Helm](clouds/aws/) |
-| Google Cloud | [View architecture](docs/architecture/gcp.png) | [Terraform, Kubernetes, and Helm](clouds/gcp/) |
-| Microsoft Azure | [View architecture](docs/architecture/azure.png) | [Terraform, Kubernetes, and Helm](clouds/azure/) |
+| Unit, integration and regression | @COUNT@ tests against real PostgreSQL, Redis, Kafka, ClickHouse and Neo4j | `services/*`, `frontend/src`, `policy` |
+| Coverage | At least 99% of lines and branches in each of the five parts and the policy, or the build fails | badges above |
+| Evaluation of the agents | 13 recorded incidents with a known answer. A score under 90% or one unsafe answer fails the build | `services/python/evals` |
+| End to end | The whole platform from a fault to its repair, and four stories in a browser with the WCAG 2.2 AA rules on each page | `infra/e2e`, `frontend/e2e` |
+| Load | 200 alerts a second for three minutes, then 400, with fifty people reading. Afterwards there must be one incident for each fault | `infra/load` |
+| Failure | The table above | `infra/faults` |
+| Security | Every image and library against known weaknesses, on each push and each Monday | `infra/scan` |
+| Kubernetes | The chart in a kind cluster. A bad version of a real deployment is taken back while a pod is killed | `clouds/kind` |
 
-## Architecture at a glance
+@LOAD@
 
-- **Java:** Spring Boot incident, service catalog, policy, approval, and remediation APIs.
-- **Frontend:** React/TypeScript SRE console for incident triage, agent evidence, sandbox simulation, and approval requests. [Frontend setup and local run guide](frontend/README.md).
-- **Python:** LangGraph supervisor and specialist agents, PyTorch anomaly model adapter, retrieval gateway, and change simulator.
-- **Data:** PostgreSQL for cases/audit, Redis for hot state and deduplication, Pinecone for vector retrieval, ClickHouse for telemetry, Neo4j for dependency relationships, and Databricks for historical analytics.
-- **Telemetry and events:** OpenTelemetry, Kafka, and CI/CD/cloud events.
-- **Safe action path:** read-only MCP tools → Kubernetes sandbox replay/simulation → approval workflow → signed command adapter → immutable evidence.
+Coverage leaves nothing out but the tests themselves.
+
+```bash
+mvn -f services/java/pom.xml verify          # and services/gateway
+cd services/python && pip install -r requirements-dev.txt && pytest       # and services/sandbox
+cd frontend && npm ci && npm run coverage
+docker run --rm -v "$PWD/policy:/policy:ro" openpolicyagent/opa:1.23.3 test /policy
+
+# On the running platform (docker compose -f docker-compose.yml -f docker-compose.test.yml up --build --wait)
+python3 infra/e2e/check_platform.py
+```
+
+The top of `infra/load/run_load.py` and `infra/faults/run_faults.py` says how to start the platform for them.
+
+## In the cloud
+
+One Helm chart, and Terraform, values and ready manifests for [AWS](clouds/aws), [Azure](clouds/azure) and
+[Google Cloud](clouds/gcp). CI validates them on every push. They have not been applied to a real account.
+[clouds/README.md](clouds/README.md) has the steps.
 
 ## Repository layout
 
 ```text
-frontend/                      React and TypeScript incident console
-services/java/                 Spring Boot APIs
-services/python/               FastAPI agents and ML adapters
-clouds/aws/                    AWS infrastructure and deployment
-clouds/gcp/                    Google Cloud infrastructure and deployment
-clouds/azure/                  Azure infrastructure and deployment
-tests/                         Agent evaluation, safety, and integration plans
-docs/architecture/             Supplied cloud architecture diagrams
+services/gateway/     API gateway (Spring Cloud Gateway)
+services/java/        OpsPilot API: alerts, incidents, changes, catalog, audit
+services/python/      Agents, tools, workers, anomaly model, evaluation
+services/sandbox/     Made-up services, or a namespace of a cluster, and the four changes
+policy/               What may be changed, and how many people have to agree (Rego)
+frontend/             Console (React, TypeScript)
+clouds/               Helm chart, Terraform and manifests for three clouds, kind cluster
+infra/                Keycloak, observability, end-to-end, load and failure tests, scans
+docs/                 Design and diagrams
 ```
-
-The runnable starter adapters are under `services/java/` and `services/python/`. Provider integrations are explicit adapter seams; the demo does not claim to make real infrastructure changes.
-
-## Run locally
-
-Requirements: Docker Compose, Java 21, Maven, Python 3.12, Node.js 22 LTS, and npm 10+.
-
-```bash
-docker compose up --build
-```
-
-Run the React console in a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-See [frontend/README.md](frontend/README.md) for UI tests and the production build.
-
-Python checks:
-
-```bash
-cd services/python
-pip install -r requirements-dev.txt
-ruff check app tests
-pytest --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml --cov-fail-under=90
-```
-
-Java checks:
-
-```bash
-mvn -B -f services/java/pom.xml verify
-```
-
-Frontend checks:
-
-```bash
-cd frontend
-npm ci
-npm run coverage
-```
-
-## CI and badges
-
-GitHub Actions enforces a 90% minimum line coverage gate independently for Python, Java and the frontend. The Codecov badge above reports the latest measured coverage from the Python and Java uploads; the Python, Java and Frontend coverage badges show the line coverage measured by the latest CI run on `main`.
 
 ## Security
 
-- Store no production credentials, customer data, or real incident logs in this repository.
-- Give MCP integrations read-only permissions by default.
-- Require approval and a signed, allowlisted command before any production change.
-- Keep the sandbox isolated from production credentials and networks.
+Every service checks the token itself: signature, issuer, audience and expiry. The company comes from the
+token or from the signature, and never from the request. The agents have no way to change anything: their
+tools read, and ClickHouse knows them as a user who cannot write. Commands are signed with a key that only the
+API has, and the sandbox knows just the public half. The passwords and secrets in this repository are for your
+own machine only. In a cluster they come from the cloud's secret store.
 
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

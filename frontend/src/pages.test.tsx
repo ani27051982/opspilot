@@ -7,6 +7,7 @@ import { after, agentRun, anomaly, auth, backend, evidence, graph, line, overvie
 vi.mock("keycloak-js", async () => ({ default: (await import("./test-backend")).FakeKeycloak }));
 
 import { App } from "./App";
+import { signal } from "./format";
 
 const open = async (path: string, title: string) => {
   window.location.hash = `#/${path}`;
@@ -348,4 +349,10 @@ it("signs out, and keeps the last answer when the next one fails", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Too many requests");
   await act(async () => screen.getByRole("button", { name: "Sign out" }).click());
   expect(auth.logout).toHaveBeenCalled();
+});
+
+it("shows every signal in the unit that people expect", () => {
+  const shown = { error_rate: 0.123, latency_p95_ms: 1234, request_rate: 12.34, cpu: 0.5, memory: 0.5, pool_usage: 1, queue_lag: 5000, restarts: 2, replicas: 3, other_thing: 1.234 };
+  expect(Object.entries(shown).map(([name, value]) => signal(name).show(value))).toEqual(["12.3%", "1,234 ms", "12.3", "50%", "50%", "100%", "5,000", "2", "3", "1.23"]);
+  expect(signal("other_thing").name).toBe("Other thing");
 });

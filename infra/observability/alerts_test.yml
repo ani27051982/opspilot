@@ -33,6 +33,13 @@ tests:
       - {expr: 'count(ALERTS{alertname="PolicyBreakerOpen", alertstate="firing"})', eval_time: 75s, exp_samples: [{labels: '{}', value: 1}]}
       - {expr: 'count(ALERTS{alertname="PolicyBreakerOpen"}) or vector(0)', eval_time: 3m, exp_samples: [{labels: '{}', value: 0}]}
       - {expr: 'count(ALERTS{alertname="SandboxBreakerOpen"}) or vector(0)', eval_time: 2m, exp_samples: [{labels: '{}', value: 0}]}
+  - name: agents that rested for a moment are mailed too
+    interval: 15s
+    input_series:
+      - {series: 'opspilot_agents_resting', values: '0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="AgentBreakerOpen", alertstate="firing"})', eval_time: 90s, exp_samples: [{labels: '{}', value: 1}]}
+      - {expr: 'count(ALERTS{alertname="AgentBreakerOpen"}) or vector(0)', eval_time: 3m, exp_samples: [{labels: '{}', value: 0}]}
   - name: one model that rests is normal, both are not
     interval: 15s
     input_series:

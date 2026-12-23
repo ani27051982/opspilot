@@ -51,6 +51,7 @@ def _read(name: str) -> Callable[[CallbackOptions], Iterator[Observation]]:
 
 
 for _name, _about in {
+    "opspilot_up": "Always 1, so that a service with nothing to do is not taken for one that stopped.",
     "opspilot_worker_idle_seconds": "Seconds since a worker last finished a round.",
     "opspilot_breaker_open": "1 while calls to another service are paused.",
 }.items():
@@ -88,6 +89,7 @@ def configure(service: str, app: FastAPI | None = None) -> bool:
         metric_readers=[PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=10_000)],
     )
     metrics.set_meter_provider(meters)
+    gauge("opspilot_up", service, lambda: 1.0)
     _providers.extend([traces, meters])
     if os.getenv("OTEL_LOGS_ENABLED", "").strip().lower() == "true":
         lines = LoggerProvider(resource=resource)
