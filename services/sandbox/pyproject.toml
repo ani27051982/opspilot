@@ -1,0 +1,17 @@
+# Author: Animesh Kumar Dubey
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "--cov=app --cov-report=term-missing --cov-fail-under=99"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+# Lines and branches of every file; nothing is left out.
+branch = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
