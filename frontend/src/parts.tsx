@@ -83,3 +83,6 @@ export const RunState = ({ of }: { of: Run["status"] }) => <span className={`sta
 export const Facts = ({ ids }: { ids: string[] }) => (
   <>{ids.map((id) => <a key={id} className="fact" href={`#${id}`} onClick={(event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ block: "center" }); }}>{id}</a>)}</>
 );
+
+/** Around a table. A wide one scrolls sideways, and the keyboard has to reach it for that. */
+export const WIDE = { className: "table-wrap", tabIndex: 0, role: "group", "aria-label": "Table" };

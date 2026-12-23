@@ -3,7 +3,7 @@ import { useState } from "react";
 import { has, put, type Impact, type IncidentPage, type Service } from "./api";
 import { count } from "./format";
 import { useAction, useLive } from "./live";
-import { Loaded, Panel, Refusal } from "./parts";
+import { Loaded, Panel, Refusal, WIDE } from "./parts";
 
 /** A service that others call but that never registered has no team. */
 type Graph = { services: { name: string; team: string | null; tier: number | null }[]; calls: { from: string; to: string }[] };
@@ -38,7 +38,7 @@ function ServiceMap({ graph, chosen, hot }: { graph: Graph; chosen?: string; hot
   const known = new Map(graph.services.map((s) => [s.name, s.team && `Tier ${s.tier}, ${s.team}`]));
   const about = (name: string) => known.get(name) || "Not registered";
   return (
-    <div className="table-wrap">
+    <div {...WIDE}>
       <svg className="map" viewBox={`0 0 ${width} ${height}`} style={{ minWidth: Math.min(width, 760) }} role="group" aria-label="Services and the calls between them">
         {graph.calls.map(({ from, to }) => {
           const [a, b] = [place.get(from)!, place.get(to)!];
@@ -85,7 +85,7 @@ export function Services({ chosen }: { chosen?: string }) {
       <Panel kicker="REGISTERED BY DEPLOYMENTS" title="All services">
         <Loaded from={list}>
           {(services) => (
-            <div className="table-wrap">
+            <div {...WIDE}>
               <table>
                 <thead><tr>{["Service", "Team", "Tier", "Language", "Calls"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
                 <tbody>{services.map((one) => <tr key={one.name}><td><a href={`#/services/${one.name}`}>{one.name}</a></td><td>{one.team}</td><td>{one.tier}</td><td>{one.language ?? "Not given"}</td><td className="long">{one.dependsOn.join(", ") || "Nobody"}</td></tr>)}</tbody>

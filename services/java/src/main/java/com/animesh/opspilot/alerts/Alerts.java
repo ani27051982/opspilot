@@ -16,6 +16,10 @@ import com.animesh.opspilot.incidents.Timeline.Kind;
 import com.animesh.opspilot.investigations.Investigations;
 import com.animesh.opspilot.outbox.Outbox;
 import com.animesh.opspilot.security.Caller;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadConfig;
+import io.github.resilience4j.bulkhead.BulkheadFullException;
+import io.github.resilience4j.bulkhead.BulkheadRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -23,6 +27,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,6 +40,9 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class Alerts {
     private static final Duration HEARD_JUST_NOW = Duration.ofSeconds(10);
+    /** They wait for each other, so more of them would only take the database connections that people need. */
+    private static final BulkheadConfig IN_TURN = BulkheadConfig.custom().maxConcurrentCalls(6)
+            .maxWaitDuration(Duration.ofSeconds(3)).build();
     private final JdbcClient sql;
     private final Remembered remembered;
     private final IncidentStore incidents;
@@ -45,11 +53,12 @@ public class Alerts {
     private final ObjectMapper json;
     private final MeterRegistry meters;
     private final OpsPilotProperties.Alerts settings;
+    private final Bulkhead storing;
     private final Clock clock;
 
     public Alerts(JdbcClient sql, Remembered remembered, IncidentStore incidents, Investigations investigations,
             Timeline timeline, Catalog catalog, TransactionTemplate transaction, ObjectMapper json, MeterRegistry meters,
-            OpsPilotProperties settings, Clock clock) {
+            OpsPilotProperties settings, BulkheadRegistry bulkheads, Clock clock) {
         this.sql = sql;
         this.remembered = remembered;
         this.incidents = incidents;
@@ -60,6 +69,7 @@ public class Alerts {
         this.json = json;
         this.meters = meters;
         this.settings = settings.alerts();
+        this.storing = bulkheads.bulkhead("alert-storage", IN_TURN);
         this.clock = clock;
     }
 
@@ -80,7 +90,7 @@ public class Alerts {
         }
         Taken taken = report.status() == Status.FIRING ? heardJustNow(source, report) : null;
         if (taken == null) {
-            taken = transaction.execute(tx -> store(source, report));
+            taken = storeInTurn(source, report);
         }
         remembered.add(source.name(), key, taken.incidentId(), hash);
         count(taken.repeated() ? "joined" : "new");
@@ -96,6 +106,15 @@ public class Alerts {
                 + "AND status = 'FIRING' AND last_seen > ?").params(source.tenant(), source.name(), report.service(),
                         report.name(), Outbox.utc(clock.instant().minus(HEARD_JUST_NOW)))
                 .query(UUID.class).optional().map(incident -> new Taken(incident, true)).orElse(null);
+    }
+
+    private Taken storeInTurn(Caller source, Report report) {
+        try {
+            return storing.executeSupplier(() -> transaction.execute(tx -> store(source, report)));
+        } catch (BulkheadFullException full) {
+            count("told to repeat");
+            throw new Problem(HttpStatus.SERVICE_UNAVAILABLE, "Too many alerts at once. Send it again with the same key.");
+        }
     }
 
     private void count(String how) {

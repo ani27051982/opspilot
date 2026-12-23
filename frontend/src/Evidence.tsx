@@ -4,7 +4,7 @@ import type { Evidence as Data, LogLine, Service } from "./api";
 import { SignalChart } from "./charts";
 import { count, percent, SIGNALS, time, words } from "./format";
 import { useLive } from "./live";
-import { Loaded, Panel } from "./parts";
+import { Loaded, Panel, WIDE } from "./parts";
 
 const RANGES: [number, string][] = [[15, "15 minutes"], [60, "1 hour"], [360, "6 hours"], [1440, "24 hours"]];
 const place = (name: string) => {
@@ -61,7 +61,7 @@ function Shown({ service, minutes }: { service: string; minutes: number }) {
               <div className="stack">
                 <Panel kicker="TRACES" title="Calls to other services">
                   {data.calls.length === 0 ? <p className="quiet">It called no other service in the last hour.</p> : (
-                    <div className="table-wrap"><table>
+                    <div {...WIDE}><table>
                       <thead><tr><th scope="col">To</th><th scope="col">Calls</th><th scope="col">Failed</th><th scope="col">95 of 100 within</th></tr></thead>
                       <tbody>{data.calls.map((c) => <tr key={c.service}><td><a href={`#/evidence/${c.service}`}>{c.service}</a></td><td>{count(c.calls)}</td><td>{percent(c.failing, 1)}</td><td>{count(c.p95)} ms</td></tr>)}</tbody>
                     </table></div>

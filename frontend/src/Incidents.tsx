@@ -3,12 +3,12 @@ import { useState } from "react";
 import type { IncidentLine, IncidentPage, Service } from "./api";
 import { count, since, time } from "./format";
 import { useLive } from "./live";
-import { IncidentState, Loaded, Panel, Severity } from "./parts";
+import { IncidentState, Loaded, Panel, Severity, WIDE } from "./parts";
 
 export function IncidentTable({ incidents, empty }: { incidents: IncidentLine[]; empty: string }) {
   if (incidents.length === 0) return <p className="quiet">{empty}</p>;
   return (
-    <div className="table-wrap">
+    <div {...WIDE}>
       <table>
         <thead><tr>{["Incident", "What", "How bad", "Status", "Alerts", "Since"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>

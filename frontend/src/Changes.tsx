@@ -3,7 +3,7 @@ import { useState } from "react";
 import { has, post, type Action, type Change, type IncidentLine, type Proposal, type Risk, type Service } from "./api";
 import { count, left, signal, time, words } from "./format";
 import { useAction, useLive } from "./live";
-import { ChangeState, Loaded, Panel, Refusal } from "./parts";
+import { ChangeState, Loaded, Panel, Refusal, WIDE } from "./parts";
 
 const SETTINGS = { DB_POOL_SIZE: "Size of the database pool", RETRY_LIMIT: "How often a failed call is repeated" };
 
@@ -75,7 +75,7 @@ export function ChangeCard({ change, reload, linked = false }: { change: Change;
 
 function Signals({ name, head, rows }: { name: string; head: string[]; rows: string[][] }) {
   return (
-    <div className="table-wrap">
+    <div {...WIDE}>
       <table aria-label={`Signals of ${name}`}>
         <thead><tr>{head.map((title) => <th key={title} scope="col">{title}</th>)}</tr></thead>
         <tbody>{rows.map(([first, ...others]) => <tr key={first}><td>{signal(first).name}</td>{others.map((value, i) => <td key={head[i + 1]}>{value}</td>)}</tr>)}</tbody>

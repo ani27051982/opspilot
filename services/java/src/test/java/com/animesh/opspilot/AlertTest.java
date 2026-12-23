@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.animesh.opspilot.alerts.Alerts;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -25,6 +27,9 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** From a signed alert to an incident, and why a storm opens only one. */
 class AlertTest extends Platform {
+    @Autowired
+    private DataSource database;
+
     @DynamicPropertySource
     static void own(DynamicPropertyRegistry registry) {
         database(registry, "alerts");
@@ -65,6 +70,32 @@ class AlertTest extends Platform {
         assertThat(count("incident")).isEqualTo(1);
         assertThat(count("alert")).isEqualTo(2);
         assertThat(count("investigation")).isEqualTo(1);
+    }
+
+    @Test
+    void aStormThatHasToWaitLeavesTheDatabaseToPeople() throws Exception {
+        try (var senders = Executors.newFixedThreadPool(40); var other = database.getConnection()) {
+            other.setAutoCommit(false);
+            try (var lock = other.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended('alerts:' || ?, 0))")) {
+                lock.setString(1, company);
+                lock.execute();
+            }
+            var answers = IntStream.range(0, 40).mapToObj(i -> senders.submit(() -> signed("/api/v1/alerts", key("alert"),
+                    alert("shop-" + i, "HighErrorRate", "FIRING", clock.instant())).andReturn().getResponse().getStatus())).toList();
+            Thread.sleep(500);
+            Instant asked = Instant.now();
+            mvc.perform(get("/api/v1/incidents").with(ravi())).andExpect(status().isOk());
+            assertThat(Duration.between(asked, Instant.now())).as("a connection was free").isLessThan(Duration.ofSeconds(2));
+            Thread.sleep(3000);
+            other.rollback();
+            List<Integer> told = new ArrayList<>();
+            for (var answer : answers) {
+                told.add(answer.get());
+            }
+            assertThat(told).containsOnly(202, 503);
+            assertThat(told.stream().filter(code -> code == 503)).as("the others come again").hasSize(34);
+        }
+        assertThat(count("alert")).isEqualTo(6);
     }
 
     @Test

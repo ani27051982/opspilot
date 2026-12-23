@@ -94,6 +94,7 @@ entries go to a file that object storage locks for seven years.
 | Gateway to API, people | 11 s | 100 | half of 20 calls failed | A plain message. Reads are tried again twice, writes never |
 | Gateway to API, events | 11 s | 150 | half of 20 | 503, and the sender repeats with the same key |
 | Gateway to API, reports | 26 s | 5 | half of 20 | A plain message |
+| Storing new alerts | 3 s for a free place | 6 | none | 503, and the sender repeats. People keep the other database connections |
 | An investigation | 3 min | 3 | three in a row failed | Incidents go to people for a minute, then one tries the agents again |
 | A question to a model | 45 s | 6 | three in a row failed, for a minute | The other model |
 | A tool | 5 s, asked twice | 15 | five in a row failed | The agents go on without it, and say so |

@@ -82,7 +82,7 @@ test("the agents find a bad deployment, and two people take it back", async ({ p
   await control(request, "calm");
   await control(request, "faults", { kind: "BAD_DEPLOY", service: "checkout-api" });
   await open(page, "ravi");
-  await expect(page.getByText("OPEN INCIDENTS")).toBeVisible();
+  await expect(page.locator(".metric-label").getByText("OPEN INCIDENTS")).toBeVisible();
   // The most serious one is on top, and one fault is one incident, however many services complain.
   await page.locator('a[href^="#/incidents/"]').first().click({ timeout: 120_000 });
   await expect(page.getByRole("heading", { name: "What the agents advise" })).toBeVisible({ timeout: 240_000 });

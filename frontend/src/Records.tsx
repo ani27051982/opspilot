@@ -3,7 +3,7 @@ import { useState } from "react";
 import { download, get, type Archived, type AuditCheck, type AuditEntry, type Reliability } from "./api";
 import { count, day, duration, percent, time, words } from "./format";
 import { useAction, useLive } from "./live";
-import { Loaded, Panel, Refusal } from "./parts";
+import { Loaded, Panel, Refusal, WIDE } from "./parts";
 
 const details = (entry: AuditEntry) => {
   const values = typeof entry.details === "string" ? (JSON.parse(entry.details) as Record<string, unknown>) : entry.details;
@@ -40,7 +40,7 @@ export function Audit() {
         <Loaded from={live}>
           {(entries) => entries.length === 0 ? <p className="quiet">There is no entry.</p> : (
             <>
-              <div className="table-wrap">
+              <div {...WIDE}>
                 <table>
                   <thead><tr><th scope="col">No.</th><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Details</th></tr></thead>
                   <tbody>{entries.map((entry) => <tr key={entry.seq}><td title={entry.hash}>{entry.seq}</td><td>{time(entry.at)}</td><td>{entry.actor}</td><td><b>{words(entry.action)}</b><small>{entry.subject}</small></td><td className="long">{details(entry)}</td></tr>)}</tbody>
@@ -57,7 +57,7 @@ export function Audit() {
       <Panel kicker="LOCKED FILES" title="Archive">
         <Loaded from={archive}>
           {(files) => files.length === 0 ? <p className="quiet">Nothing is archived yet.</p> : (
-            <div className="table-wrap">
+            <div {...WIDE}>
               <table>
                 <thead><tr><th scope="col">Entries</th><th scope="col">File</th><th scope="col">Fingerprint</th><th scope="col">When</th></tr></thead>
                 <tbody>{files.map((file) => <tr key={file.toSeq}><td>{file.fromSeq} to {file.toSeq}</td><td>{file.objectKey}</td><td>{file.sha256.slice(0, 16)}</td><td>{time(file.archivedAt)}</td></tr>)}</tbody>
@@ -118,7 +118,7 @@ export function Reports() {
 function Rows({ head, rows, empty }: { head: string[]; rows: string[][]; empty: string }) {
   if (rows.length === 0) return <p className="quiet">{empty}</p>;
   return (
-    <div className="table-wrap">
+    <div {...WIDE}>
       <table>
         <thead><tr>{head.map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>{rows.map((row) => <tr key={row[0]}>{row.map((cell, i) => <td key={head[i]}>{cell}</td>)}</tr>)}</tbody>
