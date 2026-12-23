@@ -52,11 +52,11 @@ def main() -> None:
     wait_for(lambda: call("GET", "/").status == 200, "the gateway serves the console", 60)
     check(call("GET", "/api/v1/incidents").status == 401, "the API asks for a sign-in")
     for name in ("checkout", "ledger"):
-        saved = ada.put(f"/services/{name}", {"team": "shop", "tier": 2, "dependsOn": []})
-        check(
-            saved.status < 300,
-            f"{name} is in the catalog ({saved.status} {saved.text[:100]})",
-        )
+        about = {"name": name, "team": "shop", "tier": 2, "language": None, "dependsOn": []}
+        saved = ESTATE.send("/service-events", about)
+        check(saved.status < 300, f"{name} is in the catalog ({saved.status} {saved.text[:100]})")
+    edited = ada.put("/services/checkout", {"team": "shop-web", "tier": 3, "dependsOn": []})
+    check(edited.status < 300, f"a platform admin changed its team ({edited.text[:100]})")
 
     good = checkout()["spec"]["template"]["spec"]["containers"][0]["image"]
     kubectl(
