@@ -1,48 +1,107 @@
 <!-- Author: Animesh Kumar Dubey -->
-<project xmlns="http://maven.apache.org/POM/4.0.0">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.portfolio</groupId>
-  <artifactId>incident-response-assistant-api</artifactId>
-  <version>0.1.0</version>
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.4.1</version>
-    <relativePath />
+    <version>4.2.1</version>
+    <relativePath/>
   </parent>
-  <properties><java.version>21</java.version></properties>
+  <groupId>com.animesh.opspilot</groupId>
+  <artifactId>opspilot-api</artifactId>
+  <version>0.1.0</version>
+  <name>OpsPilot API</name>
+  <properties>
+    <java.version>21</java.version>
+    <embedded-postgres.version>2.2.3</embedded-postgres.version>
+    <aws.version>2.61.6</aws.version>
+    <resilience4j.version>2.4.0</resilience4j.version>
+    <dbos.version>1.4.0</dbos.version>
+    <otel-logback.version>2.34.0-alpha</otel-logback.version>
+  </properties>
+  <!-- Libraries of kafka-clients with fixes for known weaknesses that its own pom does not name yet. -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>software.amazon.awssdk</groupId><artifactId>bom</artifactId><version>${aws.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>org.xerial.snappy</groupId><artifactId>snappy-java</artifactId><version>1.1.10.13</version></dependency>
+      <dependency><groupId>at.yawk.lz4</groupId><artifactId>lz4-java</artifactId><version>1.11.4</version></dependency>
+    </dependencies>
+  </dependencyManagement>
   <dependencies>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
+    <!-- Spring Boot 4 ships RestClient and Flyway auto-configuration in their own starters. -->
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-restclient</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
+    <!-- Signs the service in at Keycloak (client credentials) before it calls the agent service. -->
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-client</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-kafka</artifactId></dependency>
+    <!-- Remembered alerts; PostgreSQL stays the source of truth. -->
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-redis</artifactId></dependency>
+    <!-- Audit files go to object storage that refuses to change or delete them. -->
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId><exclusions><exclusion><groupId>software.amazon.awssdk</groupId><artifactId>netty-nio-client</artifactId></exclusion><exclusion><groupId>software.amazon.awssdk</groupId><artifactId>apache-client</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>url-connection-client</artifactId></dependency>
+    <!-- Kafka sign-in for managed brokers: Amazon MSK IAM and Google Cloud Managed Kafka (OAUTHBEARER).
+         Only loaded when the SASL settings in the cloud Helm values name them. -->
+    <dependency><groupId>software.amazon.msk</groupId><artifactId>aws-msk-iam-auth</artifactId><version>2.4.1</version><scope>runtime</scope></dependency>
+    <dependency><groupId>com.google.cloud.hosted.kafka</groupId><artifactId>managed-kafka-auth-login-handler</artifactId><version>1.0.7</version><scope>runtime</scope>
+      <!-- Only the Kafka login handler is used: the Schema Registry client is not needed, and Spring Boot
+           already manages kafka-clients. -->
+      <exclusions>
+        <exclusion><groupId>io.confluent</groupId><artifactId>*</artifactId></exclusion>
+        <exclusion><groupId>org.apache.kafka</groupId><artifactId>kafka-clients</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+    <!-- Lets a pod on Kubernetes use its own cloud identity instead of a key. -->
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>sts</artifactId></dependency>
+    <!-- The change saga: each finished step is saved in PostgreSQL, so a restart carries on from there. -->
+    <dependency><groupId>dev.dbos</groupId><artifactId>transact-spring-boot-starter</artifactId><version>${dbos.version}</version></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-aspectj</artifactId></dependency>
+    <!-- Circuit breakers and bulkheads, one per kind of outside call. -->
+    <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-circuitbreaker</artifactId><version>${resilience4j.version}</version></dependency>
+    <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-bulkhead</artifactId><version>${resilience4j.version}</version></dependency>
+    <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-micrometer</artifactId><version>${resilience4j.version}</version></dependency>
+    <!-- Sends log lines over OTLP; marked alpha upstream, so the console log stays on as well. -->
+    <dependency><groupId>io.opentelemetry.instrumentation</groupId><artifactId>opentelemetry-logback-appender-1.0</artifactId><version>${otel-logback.version}</version></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-opentelemetry</artifactId></dependency>
+    <dependency><groupId>io.micrometer</groupId><artifactId>micrometer-registry-otlp</artifactId></dependency>
     <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
-    <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.springframework.kafka</groupId><artifactId>spring-kafka-test</artifactId><scope>test</scope></dependency>
+    <!-- Real PostgreSQL for the application-context test, without needing Docker. -->
+    <dependency><groupId>io.zonky.test</groupId><artifactId>embedded-postgres</artifactId><version>${embedded-postgres.version}</version><scope>test</scope></dependency>
+    <!-- Real Redis and object storage; these need Docker. -->
+    <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers</artifactId><version>2.0.5</version><scope>test</scope></dependency>
   </dependencies>
-  <build><plugins>
-    <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
-    <plugin>
-      <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.12</version>
-      <configuration>
-        <!-- Application only holds the Spring Boot main method (entry point). -->
-        <excludes><exclude>com/portfolio/incident/Application.class</exclude></excludes>
-      </configuration>
-      <executions>
-        <execution><goals><goal>prepare-agent</goal></goals></execution>
-        <execution>
-          <id>coverage-report</id><phase>verify</phase><goals><goal>report</goal></goals>
-        </execution>
-        <execution>
-          <id>coverage-check</id><phase>verify</phase><goals><goal>check</goal></goals>
-          <configuration><rules><rule><element>BUNDLE</element>
-            <limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.90</minimum></limit></limits>
-          </rule></rules></configuration>
-        </execution>
-      </executions>
-    </plugin>
-  </plugins></build>
+  <build>
+    <plugins>
+      <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.16</version>
+        <executions>
+          <execution><goals><goal>prepare-agent</goal></goals></execution>
+          <execution>
+            <id>coverage-report</id>
+            <phase>verify</phase>
+            <goals><goal>report</goal><goal>check</goal></goals>
+            <configuration>
+              <rules><rule><element>BUNDLE</element><limits>
+                <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.99</minimum></limit>
+                <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.99</minimum></limit>
+              </limits></rule></rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

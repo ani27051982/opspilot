@@ -1,17 +1,171 @@
 # Author: Animesh Kumar Dubey
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
+  # Finish running requests before the service stops.
+  shutdown: graceful
 spring:
+  application:
+    name: opspilot-api
+  threads:
+    virtual:
+      enabled: true
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/portfolio}
-    username: ${SPRING_DATASOURCE_USERNAME:portfolio}
-    password: ${SPRING_DATASOURCE_PASSWORD:local-only-change-me}
+    url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5437/opspilot}
+    username: ${DATABASE_USER:opspilot}
+    password: ${DATABASE_PASSWORD:opspilot-local-only}
+    hikari:
+      connection-timeout: 5000
+      maximum-pool-size: ${DATABASE_POOL_SIZE:20}
+  flyway:
+    enabled: true
   data:
     redis:
-      host: ${SPRING_DATA_REDIS_HOST:localhost}
-      port: ${SPRING_DATA_REDIS_PORT:6379}
+      url: ${REDIS_URL:redis://localhost:6383}
+      timeout: 300ms
+      connect-timeout: 500ms
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19094}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        request.timeout.ms: 15000
+        delivery.timeout.ms: 30000
+        max.block.ms: 5000
+    consumer:
+      group-id: opspilot-api
+      auto-offset-reset: earliest
+    listener:
+      # The topics may be made after the service starts.
+      missing-topics-fatal: false
+      ack-mode: record
+    # Managed Kafka needs TLS and often SASL. Those settings come as SPRING_KAFKA_PROPERTIES_...
+    # environment variables (see the Helm chart).
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+  security:
+    oauth2:
+      # This service's own sign-in, used when opspilot.agents.client-registration is set.
+      client:
+        registration:
+          agent-service:
+            provider: keycloak
+            client-id: ${SERVICE_CLIENT_ID:opspilot-api}
+            client-secret: ${SERVICE_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${OIDC_TOKEN_URI:${OIDC_ISSUER_URI:http://localhost:8084/realms/opspilot}/protocol/openid-connect/token}
+      resourceserver:
+        jwt:
+          # A token for another service, such as the agent service, is refused here.
+          audiences: ${OIDC_AUDIENCE:opspilot-api}
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8084/realms/opspilot}
+          jwk-set-uri: ${OIDC_JWK_SET_URI:${OIDC_ISSUER_URI:http://localhost:8084/realms/opspilot}/protocol/openid-connect/certs}
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    # The service works without Redis, only more slowly.
+    redis:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: ${TRACE_SAMPLING:1.0}
+    export:
+      enabled: ${OTEL_ENABLED:false}
+  opentelemetry:
+    resource-attributes:
+      service.name: opspilot-api
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: 15s
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_LOGS_ENABLED:false}
+# The change saga. A replica that restarts under the same executor id continues its own changes, so
+# give every replica a stable name (a StatefulSet does).
+dbos:
+  application:
+    name: opspilot-api
+    version: "1"
+  executor-id: ${SAGA_EXECUTOR_ID:${HOSTNAME:local}}
+  datasource:
+    schema: dbos
+opspilot:
+  background: true
+  # Every system that sends events has a name, a company and a secret of its own. The demo company's
+  # sources are set here; a real deployment gives its own list in SPRING_APPLICATION_JSON.
+  sources:
+    estate: {tenant: northwind, secret: "${ESTATE_SECRET:local-estate-secret}"}
+    anomaly-model-northwind: {tenant: northwind, secret: "${ANOMALY_SOURCE_SECRET:local-anomaly-secret}"}
+  alerts:
+    signed-within: PT5M
+    group-within: ${ALERT_GROUP_WITHIN:PT10M}
+    close-when-quiet-for: ${CLOSE_WHEN_QUIET_FOR:PT15M}
+  agents:
+    enabled: ${AGENTS_ENABLED:true}
+    deadline: ${AGENT_DEADLINE:PT3M}
+    rest-after: 3
+    rest-for: ${AGENT_REST_FOR:PT60S}
+    base-url: ${AGENT_SERVICE_URL:http://localhost:8001}
+    # "agent-service" signs in at Keycloak before each call; empty calls without a token.
+    client-registration: ${AGENT_SERVICE_CLIENT_REGISTRATION:}
+    read: {timeout: 5s, at-once: 20, window: 20, minimum-calls: 10, open-for: PT15S}
+    report: {timeout: 20s, at-once: 3, window: 5, minimum-calls: 5, open-for: PT60S}
+  policy:
+    base-url: ${POLICY_URL:http://localhost:8181}
+    call: {timeout: 1s, at-once: 20, window: 20, minimum-calls: 5, open-for: PT15S}
+  sandbox:
+    base-url: ${SANDBOX_URL:http://localhost:8092}
+    signing-key: ${COMMAND_PRIVATE_KEY:}
+    simulate: {timeout: 10s, at-once: 5, window: 5, minimum-calls: 5, open-for: PT30S}
+    command: {timeout: 30s, at-once: 5, window: 5, minimum-calls: 5, open-for: PT30S}
+  changes:
+    approve-within: PT72H
+    look-again: PT10M
+    # Waits between the tries of a simulation, of a question to the sandbox and of an undo.
+    retries: ${CHANGE_RETRIES:PT2S,PT10S}
+    command-within: PT5M
+    settle: ${CHANGE_SETTLE:PT60S}
+    check-every: ${CHANGE_CHECK_EVERY:PT15S}
+    checks: 12
+    healthy-in-a-row: 3
+    # Longer than any wait above, or a second worker would start on a change that is fine.
+    stale-after: ${CHANGE_STALE_AFTER:PT20M}
+  outbox:
+    batch: 200
+    claim-for: PT60S
+    keep-sent-for: P7D
+  audit:
+    archive-enabled: ${AUDIT_ARCHIVE_ENABLED:false}
+    # s3 (also anything that speaks its protocol), gcs or azure.
+    storage: ${AUDIT_STORAGE:s3}
+    bucket: ${AUDIT_BUCKET:opspilot-audit}
+    # Empty uses Amazon S3. For Google Cloud https://storage.googleapis.com, for Azure the account's address. The access key comes from the usual AWS variables or the pod's identity.
+    endpoint: ${AUDIT_S3_ENDPOINT:}
+    region: ${AUDIT_S3_REGION:eu-central-1}
+    path-style: ${AUDIT_S3_PATH_STYLE:false}
+    keep-for: ${AUDIT_KEEP_FOR:P2555D}
