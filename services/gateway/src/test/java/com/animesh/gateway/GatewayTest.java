@@ -52,7 +52,7 @@ import reactor.core.publisher.Mono;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "spring.cloud.gateway.server.webflux.httpclient.response-timeout=700ms", "gateway.limiter-check=PT0.2S",
         "management.server.port=0", "gateway.signed.sources.eager=one", "gateway.signed.sources.calm=two",
-        "gateway.signed.sources.busy=three", "MAX_CONCURRENT_CALLS=60", "management.logging.export.otlp.enabled=true",
+        "gateway.signed.sources.busy=three", "MAX_CONCURRENT_CALLS=60", "MAX_CONCURRENT_EVENTS=60", "management.logging.export.otlp.enabled=true",
         "management.tracing.export.enabled=true", "management.otlp.metrics.export.enabled=true",
         "management.otlp.metrics.export.step=1s", "spring.data.redis.timeout=2s",
         "management.opentelemetry.logging.export.schedule-delay=PT0.2S",
@@ -280,7 +280,7 @@ class GatewayTest {
         var events = Stream.generate(() -> http.sendAsync(alert, BodyHandlers.ofString())).limit(190).toList();
         var change = call("POST", "/api/v1/incidents/i-1/changes", "{}", "Authorization", someone());
         assertThat(change.statusCode()).isEqualTo(200);
-        assertThat(events.stream().map(answer -> answer.join().statusCode())).as("150 fit").contains(200, 503);
+        assertThat(events.stream().map(answer -> answer.join().statusCode())).as("60 fit").contains(200, 503);
         assertThat(breakers.circuitBreaker("opspilot-events").getState().name()).isEqualTo("CLOSED");
     }
 
