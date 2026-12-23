@@ -63,6 +63,7 @@ class Signals:
     pool_usage: float
     queue_lag: float
     restarts: float
+    replicas: float
 
 
 LIMITS = {
@@ -162,6 +163,7 @@ class Estate:
             pool_usage=min(usage, 1.0),
             queue_lag=service.lag,
             restarts=float(service.restarts),
+            replicas=float(service.replicas),
         )
 
     def health(self, name: str) -> list[dict]:

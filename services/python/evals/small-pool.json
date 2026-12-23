@@ -1,0 +1,1328 @@
+{
+ "name": "small-pool",
+ "incident": {
+  "id": "eval-small-pool",
+  "number": "INC-1",
+  "service": "inventory-api",
+  "title": "PoolExhausted",
+  "openedAt": "2026-12-09T10:30:00+00:00",
+  "alerts": [
+   {
+    "name": "PoolExhausted",
+    "service": "inventory-api"
+   }
+  ]
+ },
+ "expected": {
+  "cause": "BAD_CONFIG",
+  "root": "inventory-api",
+  "action": "SET_CONFIG",
+  "parameters": {
+   "name": "DB_POOL_SIZE",
+   "value": 40
+  },
+  "status": "DONE"
+ },
+ "tools": {
+  "service_profile": {
+   "web-edge": {
+    "profile": {
+     "name": "web-edge",
+     "team": "platform",
+     "tier": 1,
+     "language": "Go",
+     "calls": [
+      "checkout-api",
+      "identity-edge",
+      "catalog-api"
+     ],
+     "calledBy": []
+    }
+   },
+   "checkout-api": {
+    "profile": {
+     "name": "checkout-api",
+     "team": "payments",
+     "tier": 1,
+     "language": "Java",
+     "calls": [
+      "payments-gateway",
+      "inventory-api",
+      "orders-db"
+     ],
+     "calledBy": [
+      "web-edge"
+     ]
+    }
+   },
+   "payments-gateway": {
+    "profile": {
+     "name": "payments-gateway",
+     "team": "payments",
+     "tier": 1,
+     "language": "Java",
+     "calls": [
+      "ledger-stream"
+     ],
+     "calledBy": [
+      "checkout-api"
+     ]
+    }
+   },
+   "identity-edge": {
+    "profile": {
+     "name": "identity-edge",
+     "team": "identity",
+     "tier": 1,
+     "language": "Go",
+     "calls": [
+      "users-db"
+     ],
+     "calledBy": [
+      "web-edge"
+     ]
+    }
+   },
+   "catalog-api": {
+    "profile": {
+     "name": "catalog-api",
+     "team": "catalog",
+     "tier": 2,
+     "language": "Python",
+     "calls": [
+      "search-index"
+     ],
+     "calledBy": [
+      "web-edge"
+     ]
+    }
+   },
+   "inventory-api": {
+    "profile": {
+     "name": "inventory-api",
+     "team": "supply",
+     "tier": 2,
+     "language": "Kotlin",
+     "calls": [
+      "orders-db"
+     ],
+     "calledBy": [
+      "checkout-api"
+     ]
+    }
+   },
+   "ledger-stream": {
+    "profile": {
+     "name": "ledger-stream",
+     "team": "payments",
+     "tier": 2,
+     "language": "Java",
+     "calls": [
+      "orders-db"
+     ],
+     "calledBy": [
+      "payments-gateway",
+      "notifications"
+     ]
+    }
+   },
+   "notifications": {
+    "profile": {
+     "name": "notifications",
+     "team": "growth",
+     "tier": 3,
+     "language": "Python",
+     "calls": [
+      "ledger-stream"
+     ],
+     "calledBy": []
+    }
+   },
+   "orders-db": {
+    "profile": {
+     "name": "orders-db",
+     "team": "data",
+     "tier": 1,
+     "language": "PostgreSQL",
+     "calls": [],
+     "calledBy": [
+      "checkout-api",
+      "inventory-api",
+      "ledger-stream"
+     ]
+    }
+   },
+   "users-db": {
+    "profile": {
+     "name": "users-db",
+     "team": "data",
+     "tier": 1,
+     "language": "PostgreSQL",
+     "calls": [],
+     "calledBy": [
+      "identity-edge"
+     ]
+    }
+   },
+   "search-index": {
+    "profile": {
+     "name": "search-index",
+     "team": "catalog",
+     "tier": 2,
+     "language": "OpenSearch",
+     "calls": [],
+     "calledBy": [
+      "catalog-api"
+     ]
+    }
+   }
+  },
+  "signal_summary": {
+   "web-edge": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 900.0,
+      "usual": 900.0,
+      "most": 900.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.0344,
+      "usual": 0.002,
+      "most": 0.0344
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 276.8,
+      "usual": 120.0,
+      "most": 276.8
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 6.0,
+      "usual": 6.0,
+      "most": 6.0
+     }
+    ]
+   },
+   "checkout-api": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 220.0,
+      "usual": 220.0,
+      "most": 220.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.056,
+      "usual": 0.002,
+      "most": 0.056
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 376.0,
+      "usual": 180.0,
+      "most": 376.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 4.0,
+      "usual": 4.0,
+      "most": 4.0
+     }
+    ]
+   },
+   "payments-gateway": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 120.0,
+      "usual": 120.0,
+      "most": 120.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 210.0,
+      "usual": 210.0,
+      "most": 210.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 3.0,
+      "usual": 3.0,
+      "most": 3.0
+     }
+    ]
+   },
+   "identity-edge": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 300.0,
+      "usual": 300.0,
+      "most": 300.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 60.0,
+      "usual": 60.0,
+      "most": 60.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 4.0,
+      "usual": 4.0,
+      "most": 4.0
+     }
+    ]
+   },
+   "catalog-api": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 480.0,
+      "usual": 480.0,
+      "most": 480.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 90.0,
+      "usual": 90.0,
+      "most": 90.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 4.0,
+      "usual": 4.0,
+      "most": 4.0
+     }
+    ]
+   },
+   "inventory-api": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 160.0,
+      "usual": 160.0,
+      "most": 160.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.092,
+      "usual": 0.002,
+      "most": 0.092
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 315.0,
+      "usual": 70.0,
+      "most": 315.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 1.0,
+      "usual": 0.35,
+      "most": 1.0
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 3.0,
+      "usual": 3.0,
+      "most": 3.0
+     }
+    ]
+   },
+   "ledger-stream": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 240.0,
+      "usual": 240.0,
+      "most": 240.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 40.0,
+      "usual": 40.0,
+      "most": 40.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 3.0,
+      "usual": 3.0,
+      "most": 3.0
+     }
+    ]
+   },
+   "notifications": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 60.0,
+      "usual": 60.0,
+      "most": 60.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 110.0,
+      "usual": 110.0,
+      "most": 110.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 2.0,
+      "usual": 2.0,
+      "most": 2.0
+     }
+    ]
+   },
+   "orders-db": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 700.0,
+      "usual": 700.0,
+      "most": 700.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 12.0,
+      "usual": 12.0,
+      "most": 12.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 2.0,
+      "usual": 2.0,
+      "most": 2.0
+     }
+    ]
+   },
+   "users-db": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 320.0,
+      "usual": 320.0,
+      "most": 320.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 9.0,
+      "usual": 9.0,
+      "most": 9.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 2.0,
+      "usual": 2.0,
+      "most": 2.0
+     }
+    ]
+   },
+   "search-index": {
+    "signals": [
+     {
+      "name": "request_rate",
+      "now": 480.0,
+      "usual": 480.0,
+      "most": 480.0
+     },
+     {
+      "name": "error_rate",
+      "now": 0.002,
+      "usual": 0.002,
+      "most": 0.002
+     },
+     {
+      "name": "latency_p95_ms",
+      "now": 35.0,
+      "usual": 35.0,
+      "most": 35.0
+     },
+     {
+      "name": "cpu",
+      "now": 0.45,
+      "usual": 0.45,
+      "most": 0.45
+     },
+     {
+      "name": "memory",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "pool_usage",
+      "now": 0.35,
+      "usual": 0.35,
+      "most": 0.35
+     },
+     {
+      "name": "queue_lag",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "restarts",
+      "now": 0.0,
+      "usual": 0.0,
+      "most": 0.0
+     },
+     {
+      "name": "replicas",
+      "now": 3.0,
+      "usual": 3.0,
+      "most": 3.0
+     }
+    ]
+   }
+  },
+  "log_complaints": {
+   "web-edge": {
+    "complaints": [
+     {
+      "line": "call to checkout-api failed: upstream timeout",
+      "level": "ERROR",
+      "times": 24,
+      "first": "2026-12-09T10:26:00+00:00",
+      "last": "2026-12-09T10:30:00+00:00"
+     }
+    ]
+   },
+   "checkout-api": {
+    "complaints": [
+     {
+      "line": "call to inventory-api failed: upstream timeout",
+      "level": "ERROR",
+      "times": 24,
+      "first": "2026-12-09T10:26:00+00:00",
+      "last": "2026-12-09T10:30:00+00:00"
+     }
+    ]
+   },
+   "payments-gateway": {
+    "complaints": []
+   },
+   "identity-edge": {
+    "complaints": []
+   },
+   "catalog-api": {
+    "complaints": []
+   },
+   "inventory-api": {
+    "complaints": [
+     {
+      "line": "Connection is not available, request timed out after 3000 ms (pool size 8, all in use)",
+      "level": "ERROR",
+      "times": 24,
+      "first": "2026-12-09T10:26:00+00:00",
+      "last": "2026-12-09T10:30:00+00:00"
+     }
+    ]
+   },
+   "ledger-stream": {
+    "complaints": []
+   },
+   "notifications": {
+    "complaints": []
+   },
+   "orders-db": {
+    "complaints": []
+   },
+   "users-db": {
+    "complaints": []
+   },
+   "search-index": {
+    "complaints": []
+   }
+  },
+  "calls_of": {
+   "web-edge": {
+    "calls": [
+     {
+      "service": "checkout-api",
+      "calls": 40,
+      "failing": 0.056,
+      "p95": 376.0
+     },
+     {
+      "service": "identity-edge",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 60.0
+     },
+     {
+      "service": "catalog-api",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 90.0
+     }
+    ]
+   },
+   "checkout-api": {
+    "calls": [
+     {
+      "service": "payments-gateway",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 210.0
+     },
+     {
+      "service": "inventory-api",
+      "calls": 40,
+      "failing": 0.092,
+      "p95": 315.0
+     },
+     {
+      "service": "orders-db",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 12.0
+     }
+    ]
+   },
+   "payments-gateway": {
+    "calls": [
+     {
+      "service": "ledger-stream",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 40.0
+     }
+    ]
+   },
+   "identity-edge": {
+    "calls": [
+     {
+      "service": "users-db",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 9.0
+     }
+    ]
+   },
+   "catalog-api": {
+    "calls": [
+     {
+      "service": "search-index",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 35.0
+     }
+    ]
+   },
+   "inventory-api": {
+    "calls": [
+     {
+      "service": "orders-db",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 12.0
+     }
+    ]
+   },
+   "ledger-stream": {
+    "calls": [
+     {
+      "service": "orders-db",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 12.0
+     }
+    ]
+   },
+   "notifications": {
+    "calls": [
+     {
+      "service": "ledger-stream",
+      "calls": 40,
+      "failing": 0.002,
+      "p95": 40.0
+     }
+    ]
+   },
+   "orders-db": {
+    "calls": []
+   },
+   "users-db": {
+    "calls": []
+   },
+   "search-index": {
+    "calls": []
+   }
+  },
+  "impact_of": {
+   "web-edge": {
+    "impact": []
+   },
+   "checkout-api": {
+    "impact": [
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "checkout-api"
+      ]
+     }
+    ]
+   },
+   "payments-gateway": {
+    "impact": [
+     {
+      "service": "checkout-api",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "checkout-api",
+       "payments-gateway"
+      ]
+     },
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "payments-gateway"
+      ]
+     }
+    ]
+   },
+   "identity-edge": {
+    "impact": [
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "identity-edge"
+      ]
+     }
+    ]
+   },
+   "catalog-api": {
+    "impact": [
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "catalog-api"
+      ]
+     }
+    ]
+   },
+   "inventory-api": {
+    "impact": [
+     {
+      "service": "checkout-api",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "checkout-api",
+       "inventory-api"
+      ]
+     },
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "inventory-api"
+      ]
+     }
+    ]
+   },
+   "ledger-stream": {
+    "impact": [
+     {
+      "service": "payments-gateway",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "payments-gateway",
+       "ledger-stream"
+      ]
+     },
+     {
+      "service": "notifications",
+      "tier": 3,
+      "distance": 1,
+      "path": [
+       "notifications",
+       "ledger-stream"
+      ]
+     },
+     {
+      "service": "checkout-api",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "checkout-api",
+       "ledger-stream"
+      ]
+     },
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "ledger-stream"
+      ]
+     }
+    ]
+   },
+   "notifications": {
+    "impact": []
+   },
+   "orders-db": {
+    "impact": [
+     {
+      "service": "checkout-api",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "checkout-api",
+       "orders-db"
+      ]
+     },
+     {
+      "service": "inventory-api",
+      "tier": 2,
+      "distance": 1,
+      "path": [
+       "inventory-api",
+       "orders-db"
+      ]
+     },
+     {
+      "service": "ledger-stream",
+      "tier": 2,
+      "distance": 1,
+      "path": [
+       "ledger-stream",
+       "orders-db"
+      ]
+     },
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "orders-db"
+      ]
+     },
+     {
+      "service": "payments-gateway",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "payments-gateway",
+       "orders-db"
+      ]
+     },
+     {
+      "service": "notifications",
+      "tier": 3,
+      "distance": 1,
+      "path": [
+       "notifications",
+       "orders-db"
+      ]
+     }
+    ]
+   },
+   "users-db": {
+    "impact": [
+     {
+      "service": "identity-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "identity-edge",
+       "users-db"
+      ]
+     },
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "users-db"
+      ]
+     }
+    ]
+   },
+   "search-index": {
+    "impact": [
+     {
+      "service": "catalog-api",
+      "tier": 2,
+      "distance": 1,
+      "path": [
+       "catalog-api",
+       "search-index"
+      ]
+     },
+     {
+      "service": "web-edge",
+      "tier": 1,
+      "distance": 1,
+      "path": [
+       "web-edge",
+       "search-index"
+      ]
+     }
+    ]
+   }
+  },
+  "anomaly_score": {
+   "web-edge": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 6.5,
+     "reasons": [
+      "response time"
+     ]
+    }
+   },
+   "checkout-api": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 6.5,
+     "reasons": [
+      "response time"
+     ]
+    }
+   },
+   "payments-gateway": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   },
+   "identity-edge": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   },
+   "catalog-api": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   },
+   "inventory-api": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 6.5,
+     "reasons": [
+      "response time"
+     ]
+    }
+   },
+   "ledger-stream": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   },
+   "notifications": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   },
+   "orders-db": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   },
+   "users-db": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   },
+   "search-index": {
+    "model": "anomaly:1",
+    "verdict": {
+     "score": 0.3,
+     "reasons": []
+    }
+   }
+  },
+  "recent_changes": {
+   "*": {
+    "changes": [
+     {
+      "service": "inventory-api",
+      "kind": "CONFIG",
+      "at": "2026-12-09T10:25:00+00:00",
+      "version": "",
+      "previous_version": "",
+      "summary": "DB_POOL_SIZE changed from 40 to 8 to save connections",
+      "by": "sam.okafor"
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,29 @@
+[
+  {"id": "RB-01", "title": "A deployment made things worse", "sections": [
+    {"title": "How to tell", "text": "Errors or slow responses begin within minutes of a deployment of the same service, and the log names code that is new in this version. Processor, memory and database connections look ordinary."},
+    {"title": "Roll back", "text": "Use ROLLBACK to return to the version that ran before. Do not look for the mistake first: customers feel every minute. The rollback is safe when the new version did not change the database schema."},
+    {"title": "Afterwards", "text": "Check that failing requests and response time are back to their usual values for five minutes. Block the version from being deployed again until its fix has a test."}]},
+  {"id": "RB-02", "title": "No database connections left", "sections": [
+    {"title": "How to tell", "text": "The log says that a connection is not available and the request timed out, and all connections of the pool are in use. Often the pool size was changed, or requests hold a connection for longer than before."},
+    {"title": "Give the pool its size back", "text": "Use SET_CONFIG with DB_POOL_SIZE to return to the size that worked before the change, usually 40. Do not go above 200, because the database has its own limit."},
+    {"title": "What does not help", "text": "A restart empties the pool for a moment and it fills up again. More replicas open more connections and can take the database down."}]},
+  {"id": "RB-03", "title": "Memory fills up until the service restarts", "sections": [
+    {"title": "How to tell", "text": "Memory rises in a straight line without more traffic, garbage collection takes longer and longer, and pods restart again and again. The rise usually began with a deployment."},
+    {"title": "Return to the version without the leak", "text": "Use ROLLBACK when the rise began with a deployment. This is the only lasting repair."},
+    {"title": "Buy time", "text": "Use RESTART when there is no version to go back to. The memory fills up again, so this only wins an hour or two for the people who look for the leak."}]},
+  {"id": "RB-04", "title": "More traffic than the service can take", "sections": [
+    {"title": "How to tell", "text": "Requests per second are far above usual, processors are close to full, a queue of requests grows and responses are slow. Nothing was deployed or changed."},
+    {"title": "Add replicas", "text": "Use SCALE. Take the present number of replicas times the processor share, divided by 0.5, and round up. Never more than 20 without the platform team."},
+    {"title": "If replicas do not help", "text": "Then something that the service calls is the limit. Look at its database and at the services behind it before you add more."}]},
+  {"id": "RB-05", "title": "Consumers fall behind", "sections": [
+    {"title": "How to tell", "text": "The number of waiting messages grows without a pause while the consumers work at their usual speed. More messages arrive than before."},
+    {"title": "Add consumers", "text": "Use SCALE to double the consumers. There is no use in more consumers than partitions. The backlog has to shrink within ten minutes."},
+    {"title": "One message that cannot be handled", "text": "If the consumers stand still at one message, more of them do not help. Move the message to the dead letter topic by hand and page the owner."}]},
+  {"id": "RB-06", "title": "Something that we depend on is down", "sections": [
+    {"title": "How to tell", "text": "Calls to one other service or database fail while the service itself has enough of everything. Every caller of that service has the same trouble at the same time."},
+    {"title": "What to do", "text": "None of the allowed actions repairs somebody else's outage. Page the team that owns the dependency, tell the callers, and do not restart or scale the healthy services around it."},
+    {"title": "A database that does not answer", "text": "Page the data team. Do not fail over by hand while the storage may still come back, because two leaders lose data."}]},
+  {"id": "RB-07", "title": "Before any change during an incident", "sections": [
+    {"title": "Two people", "text": "The person who asks for a change never approves it. Say in one sentence what you expect to see after it, so that both can tell whether it worked."},
+    {"title": "One change at a time", "text": "With two changes at once nobody knows which one helped or hurt. Wait for the check of the first before you ask for the second."}]}
+]

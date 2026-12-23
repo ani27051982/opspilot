@@ -28,7 +28,7 @@ class Emitter:
         return {"attributes": [_text(key, value) for key, value in about.items()]}
 
     def _noisy(self, name: str, value: float) -> float:
-        if name in ("queue_lag", "restarts", "memory") or value >= 1 and name in ("cpu", "pool_usage"):
+        if name in ("queue_lag", "restarts", "replicas", "memory") or value >= 1 and name in ("cpu", "pool_usage"):
             return value
         return max(value * self.random.gauss(1.0, 0.05), 0.0)
 

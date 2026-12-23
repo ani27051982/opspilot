@@ -152,7 +152,7 @@ def test_the_telemetry_tells_the_story(outside, kind, service, said):
     assert named(metrics[0])["opspilot.tenant"] == "northwind"
     names = {m["name"] for m in metrics[0]["scopeMetrics"][0]["metrics"]}
     assert names == {"request_rate", "error_rate", "latency_p95_ms", "cpu", "memory", "pool_usage", "queue_lag",
-                     "restarts"}  # fmt: skip
+                     "restarts", "replicas"}  # fmt: skip
     spans = [e["scopeSpans"][0]["spans"][0] for e in outside.of("/v1/traces")[1]["resourceSpans"]]
     assert len({span["traceId"] for span in spans}) == 1
     assert [span["parentSpanId"] for span in spans].count("") == 1

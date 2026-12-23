@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "framework": "PyTorch 2.16.0",
+  "trainedOn": 20000,
+  "testedOn": 10000,
+  "falseAlarms": 0.0014,
+  "found": {
+    "slow and failing": 1.0,
+    "no connections left": 1.0,
+    "memory leak": 1.0,
+    "rush of traffic": 1.0,
+    "growing backlog": 1.0,
+    "no traffic": 1.0
+  }
+}
