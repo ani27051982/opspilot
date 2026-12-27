@@ -104,7 +104,7 @@ to `main`:
 | Security | The five images built here, with every library in them, against known weaknesses, on each push and each Monday | `infra/scan` |
 | Kubernetes | The chart in a kind cluster. A bad version of a real deployment is taken back while a pod is killed | `clouds/kind` |
 
-The last full load run on a four-core machine of GitHub took 61,475 messages about 200 alerts. At 200 a second
+A full load run on a four-core machine of GitHub took 61,475 messages about 200 alerts. At 200 a second
 half of them were answered within 2 ms and 95% within 8 ms, and at 400 a second 95% within 8 ms too. They
 became 40 incidents, one for each fault. Fifty people read incidents meanwhile, 95% of the pages within 25 ms.
 No message was refused or lost.

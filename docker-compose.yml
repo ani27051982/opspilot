@@ -420,6 +420,8 @@ services:
       interval: 5s
       timeout: 4s
       retries: 40
+      # A slow machine needs minutes for the first start. It counts as healthy as soon as it answers.
+      start_period: 300s
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0
