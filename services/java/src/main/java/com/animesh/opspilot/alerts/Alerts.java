@@ -127,10 +127,11 @@ public class Alerts {
                 .query((row, n) -> true).single();
         Instant now = clock.instant();
         Optional<Alert> known = sql.sql("SELECT * FROM alert WHERE tenant = ? AND source = ? AND service = ? AND name = ? "
-                + "AND (status = 'FIRING' OR started_at >= ?) ORDER BY status = 'FIRING' DESC LIMIT 1")
+                + "AND (status = 'FIRING' OR started_at >= ?) ORDER BY status = 'FIRING' DESC, received_at DESC LIMIT 1")
                 .params(source.tenant(), source.name(), report.service(), report.name(), Outbox.utc(report.startedAt()))
                 .query(Alert.class).optional();
-        if (known.isPresent()) {
+        // One that ended only for want of a word still fires, for example after a pause of the gateway.
+        if (known.isPresent() && !(report.status() == Status.FIRING && wentSilent(known.get()))) {
             Alert alert = known.get();
             if (alert.status() == Status.FIRING) {
                 repeat(alert, report, now);
@@ -161,6 +162,12 @@ public class Alerts {
             }
         }
         return new Taken(incident.id(), open.isPresent());
+    }
+
+    /** Neither its source nor a person ended it: nothing was heard of it for so long that it counted as over. */
+    private boolean wentSilent(Alert alert) {
+        return alert.status() == Status.RESOLVED
+                && alert.lastSeen().isBefore(alert.resolvedAt().minus(settings.overAfter()));
     }
 
     private void repeat(Alert alert, Report report, Instant now) {

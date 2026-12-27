@@ -98,7 +98,8 @@ class GatewayModel:
                     telemetry.model_calls.add(1, {"route": route, "result": "failed"})
                     break  # the other model may be well
                 try:
-                    answer = form.model_validate_json(text)
+                    # PostgreSQL, which keeps the steps, takes no zero characters.
+                    answer = form.model_validate_json(text.replace("\\u0000", ""))
                 except ValidationError as error:
                     failure = Unavailable(f"{route} did not answer in the asked form")
                     log.warning("%s: %s", failure, error.errors()[0]["msg"])

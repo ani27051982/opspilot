@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
@@ -31,7 +32,8 @@ public class KafkaSetup {
             LOG.warn("A message on {} cannot be used: {}", message.topic(), error.getMessage());
             return new TopicPartition(DEAD_LETTER, -1);
         }), wait);
-        handler.addNotRetryableExceptions(Problem.class, JacksonException.class);
+        // The last one is for words that PostgreSQL cannot store, such as a zero byte from a log line.
+        handler.addNotRetryableExceptions(Problem.class, JacksonException.class, DataIntegrityViolationException.class);
         return handler;
     }
 }

@@ -73,6 +73,9 @@ const OUTCOMES: [Outcome, string][] = [
   ["DUPLICATE", "It belongs to another incident"],
 ];
 
+/** The causes that the API takes. */
+const CAUSES = ["BAD_DEPLOY", "BAD_CONFIG", "MEMORY_LEAK", "TRAFFIC_SPIKE", "CONSUMER_LAG", "DEPENDENCY_DOWN", "UNKNOWN"];
+
 function Closing({ id, cause, reload }: { id: string; cause: string | null; reload: Reload }) {
   const [outcome, setOutcome] = useState<Outcome>("FIXED");
   const [rootCause, setRootCause] = useState(cause ?? "");
@@ -81,10 +84,10 @@ function Closing({ id, cause, reload }: { id: string; cause: string | null; relo
   return (
     <details>
       <summary>Close this incident</summary>
-      <form onSubmit={(event) => { event.preventDefault(); void run(async () => { await post(`/incidents/${id}/closing`, { outcome, rootCause: rootCause.trim() || null, note: note.trim() }); await reload(); }); }}>
+      <form onSubmit={(event) => { event.preventDefault(); void run(async () => { await post(`/incidents/${id}/closing`, { outcome, rootCause: rootCause || null, note: note.trim() }); await reload(); }); }}>
         <Refusal text={error} />
         <label>How did it end<select value={outcome} onChange={(event) => setOutcome(event.target.value as Outcome)}>{OUTCOMES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
-        <label>Cause<input value={rootCause} maxLength={80} onChange={(event) => setRootCause(event.target.value)} /></label>
+        <label>Cause<select value={rootCause} onChange={(event) => setRootCause(event.target.value)}>{[...(cause ? [] : [""]), ...CAUSES].map((code) => <option key={code} value={code}>{code ? words(code) : "Nobody has said"}</option>)}</select></label>
         <label>What should others know<textarea value={note} maxLength={2000} rows={3} onChange={(event) => setNote(event.target.value)} /></label>
         <button type="submit" disabled={busy || note.trim().length < 10}>Close</button>
       </form>

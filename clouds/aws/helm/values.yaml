@@ -1,7 +1,7 @@
 # Author: Animesh Kumar Dubey
 # Amazon EKS, made by clouds/aws/terraform. Replace every <placeholder> with that `terraform output`.
-# Needs in the cluster: AWS Load Balancer Controller, External Secrets Operator, a Keycloak and an
-# OpenTelemetry Collector. The pods get their AWS rights through EKS Pod Identity, by the names of
+# Needs in the cluster: AWS Load Balancer Controller, External Secrets Operator, Prometheus Operator, a Keycloak
+# and an OpenTelemetry Collector. The pods get their AWS rights through EKS Pod Identity, by the names of
 # their service accounts, so there are no keys anywhere.
 images: {registry: <registry_url>}
 

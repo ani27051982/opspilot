@@ -30,12 +30,12 @@ export function Overview() {
               <a className="metric-card teal" href="#/incidents">
                 <span className="metric-label">OPEN INCIDENTS</span>
                 <strong>{count(data.open)}</strong>
-                <span className="metric-foot">{data.serious ? `${count(data.serious)} of severity 1` : "None of severity 1"}</span>
+                <span className="metric-foot">{data.serious ? `${count(data.serious)} of severity 1 or 2` : "None of severity 1 or 2"}</span>
               </a>
               <a className="metric-card amber" href="#/incidents">
                 <span className="metric-label">NEED A PERSON</span>
                 <strong>{count(data.needPerson)}</strong>
-                <span className="metric-foot">The agents were not sure enough</span>
+                <span className="metric-foot">With an advice, or because the agents were not sure</span>
               </a>
               <a className="metric-card violet" href="#/approvals">
                 <span className="metric-label">CHANGES TO APPROVE</span>
@@ -46,7 +46,7 @@ export function Overview() {
                 <span className="metric-label">USUAL TIME TO REPAIR, 30 DAYS</span>
                 <strong>{data.medianMinutes === null ? "None yet" : duration(data.medianMinutes)}</strong>
                 <span className="metric-foot">
-                  {data.changes ? `${percent(data.verified / data.changes)} of ${count(data.changes)} changes helped, ${count(data.undone)} undone` : "No change was needed"}
+                  {data.changes ? `In 7 days ${percent(data.verified / data.changes)} of ${count(data.changes)} changes helped, ${count(data.undone)} undone` : "No change ran in 7 days"}
                 </span>
               </article>
             </section>

@@ -4,7 +4,8 @@
 
 Start the platform with the test ports and LIMIT_SOURCE_RATE=600 LIMIT_SOURCE_BURST=1200, because the
 storm is more than one source may send, and LIMIT_USER_RATE=200 LIMIT_USER_BURST=400, because fifty
-people share seven accounts here. Afterwards the database must show one incident for each fault, and the
+people share six accounts here. TOKENS_PER_TENANT_HOUR=5000000 lets the agents look at all incidents of the
+storm and not only at the first ones. Afterwards the database must show one incident for each fault, and the
 sandbox one command for each approved change. WARMUP, NORMAL and PEAK set the length of the stages.
 """
 

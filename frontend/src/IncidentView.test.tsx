@@ -1,5 +1,5 @@
 // Author: Animesh Kumar Dubey
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Change, IncidentDetail } from "./api";
@@ -81,6 +81,7 @@ it("closes an incident with what others should know", async () => {
   const close = screen.getByRole("button", { name: "Close" });
   expect(close).toBeDisabled();
   await userEvent.selectOptions(screen.getByLabelText("How did it end"), "RECOVERED");
+  expect(screen.getByLabelText("Cause")).toHaveDisplayValue("Nobody has said");
   await userEvent.type(screen.getByLabelText("What should others know"), "It went away.");
   await userEvent.click(close);
   expect(await screen.findByText("Closed, recovered")).toBeVisible();
@@ -90,14 +91,15 @@ it("closes an incident with what others should know", async () => {
   expect(screen.getByText("Nobody asked for a change.")).toBeVisible();
 });
 
-it("sends the cause that a person wrote", async () => {
+it("offers only the causes that the API takes", async () => {
   const api = await show([detail()], { "POST /incidents/i-1/closing": [{}] });
   await userEvent.click(screen.getByText("Close this incident"));
-  await userEvent.clear(screen.getByLabelText("Cause"));
-  await userEvent.type(screen.getByLabelText("Cause"), "POOL_EMPTY");
+  expect(screen.getByLabelText("Cause")).toHaveValue("BAD_DEPLOY");
+  expect([...screen.getByLabelText<HTMLSelectElement>("Cause").options].map((option) => option.value)).toEqual(["BAD_DEPLOY", "BAD_CONFIG", "MEMORY_LEAK", "TRAFFIC_SPIKE", "CONSUMER_LAG", "DEPENDENCY_DOWN", "UNKNOWN"]);
+  await userEvent.selectOptions(screen.getByLabelText("Cause"), "Bad config");
   await userEvent.type(screen.getByLabelText("What should others know"), "The pool was too small.");
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
-  await waitFor(() => expect(api.of("POST /incidents/i-1/closing")[0]?.body).toMatchObject({ outcome: "FIXED", rootCause: "POOL_EMPTY" }));
+  await waitFor(() => expect(api.of("POST /incidents/i-1/closing")[0]?.body).toMatchObject({ outcome: "FIXED", rootCause: "BAD_CONFIG" }));
 });
 
 it("asks for exactly what the agents advise", async () => {
@@ -177,6 +179,7 @@ it("takes an own request back and shows how earlier changes went", async () => {
   expect(screen.getByText("Set DB_POOL_SIZE of payments-api to 40")).toBeVisible();
   expect(screen.getByText("The signals did not get better")).toBeVisible();
   expect(screen.getByText("Afterwards the service was well")).toBeVisible();
+  expect(within(screen.getByRole("table", { name: "Signals of CHG-2 afterwards", hidden: true })).getAllByRole("columnheader", { hidden: true }).map((head) => head.textContent)).toEqual(["Signal", "Afterwards", "Limit"]);
   expect(screen.getByText("Afterwards the service was not well")).toBeVisible();
   expect(screen.getByText("ada said no")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Wait for an approval" }));

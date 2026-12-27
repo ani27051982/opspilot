@@ -11,7 +11,7 @@ export function AgentRuns() {
   const models = useLive<{ anomaly: AnomalyReport }>("/models", 60);
   return (
     <div className="stack">
-      <Panel kicker="SEVEN AGENTS, ONE ANSWER" title="Investigations">
+      <Panel kicker="SIX AGENTS AND A GUARD, ONE ANSWER" title="Investigations">
         <Loaded from={runs}>
           {(list) => list.length === 0 ? <p className="quiet">The agents had nothing to do yet.</p> : (
             <div {...WIDE}>
@@ -39,7 +39,7 @@ export function AgentRuns() {
         <Loaded from={models}>
           {({ anomaly }) => (
             <>
-              <p>Version {anomaly.version}, trained with {anomaly.framework} on {count(anomaly.trainedOn)} ordinary hours. On {count(anomaly.testedOn)} others it raised a false alarm in {percent(anomaly.falseAlarms, 2)}.</p>
+              <p>Version {anomaly.version}, trained with {anomaly.framework} on {count(anomaly.trainedOn)} ordinary windows of five minutes. On {count(anomaly.testedOn)} others it raised a false alarm in {percent(anomaly.falseAlarms, 2)}.</p>
               <div {...WIDE}>
                 <table>
                   <thead><tr><th scope="col">Kind of trouble</th><th scope="col">Found</th></tr></thead>

@@ -127,6 +127,10 @@ public class Investigations {
         if (incident.status() != Status.READY && incident.status() != Status.NEEDS_PERSON) {
             throw Problem.conflict("The agents can only look at an incident that waits for a person");
         }
+        if (sql.sql("SELECT count(*) FROM investigation WHERE incident_id = ? AND status = 'RUNNING'").param(id)
+                .query(Long.class).single() > 0) {
+            throw Problem.conflict("The agents are looking at this incident already");
+        }
         if (!start(incident, person.name())) {
             throw new Problem(HttpStatus.SERVICE_UNAVAILABLE,
                     "The agents do not answer at the moment. Try again in a minute.");
@@ -176,7 +180,10 @@ public class Investigations {
         }
         String service = result.path("rootService").asString(incident.service());
         String cause = result.path("rootCause").asString("UNKNOWN");
-        incidents.severity(incident.id(), Severity.valueOf(result.path("severity").asString(incident.severity().name())));
+        Severity severity = Severity.valueOf(result.path("severity").asString(incident.severity().name()));
+        if (!audit.has(incident.tenant(), "incident.severity", incident.label())) { // what a person said stays
+            incidents.severity(incident.id(), severity);
+        }
         incidents.cause(incident.id(), service, cause);
         if (incident.status() == Status.INVESTIGATING) { // or somebody asked for a change in the meantime
             incidents.moveTo(incident.id(), status.equals("DONE") ? Status.READY : Status.NEEDS_PERSON, clock.instant());

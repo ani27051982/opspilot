@@ -109,7 +109,8 @@ public class Incidents {
             closed += transaction.execute(tx -> {
                 Incident incident = incidents.lock(id);
                 // An alert or a person may have been faster.
-                if (incident.status() == Status.CLOSED || incident.quietSince() == null || changes.active(id)) {
+                if (incident.status() == Status.CLOSED || incident.quietSince() == null || changes.active(id)
+                        || alerts.firing(id) > 0) {
                     return 0;
                 }
                 end(incident, changes.repair(id).isPresent() ? Outcome.FIXED : Outcome.RECOVERED, null,

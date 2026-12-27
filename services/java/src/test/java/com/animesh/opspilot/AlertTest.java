@@ -174,6 +174,49 @@ class AlertTest extends Platform {
     }
 
     @Test
+    void anAlertThatStillFiresAfterALongSilenceIsNotForgotten(@Autowired Alerts alerts) throws Exception {
+        Instant since = clock.instant();
+        UUID id = fires("shop", "HighErrorRate", since);
+        investigations.failed(run(id), "x");
+        clock.ahead(Duration.ofMinutes(20)); // the gateway was away, and the source still says the same afterwards
+        alerts.endSilent();
+        assertThat(incident(id).get("quietSince").isNull()).isFalse();
+        assertThat(fires("shop", "HighErrorRate", since)).isEqualTo(id);
+        assertThat(incident(id).get("quietSince").isNull()).as("it fires again").isTrue();
+        clock.ahead(Duration.ofMinutes(40));
+        alerts.endSilent();
+        clock.ahead(Duration.ofMinutes(60));
+        assertThat(incidents.closeQuiet()).isPositive();
+        assertThat(stateOf(id)).isEqualTo("CLOSED");
+        UUID next = fires("shop", "HighErrorRate", since);
+        assertThat(next).as("its incident is closed, so it opens another one").isNotEqualTo(id);
+        assertThat(stateOf(next)).isEqualTo("INVESTIGATING");
+    }
+
+    @Test
+    void aRepeatInTheMomentThatItsAlertCountsAsOverKeepsTheIncidentOpen() throws Exception {
+        Instant since = clock.instant();
+        UUID id = fires("shop", "HighErrorRate", since);
+        investigations.failed(run(id), "x");
+        clock.ahead(Duration.ofMinutes(16));
+        try (var sender = Executors.newSingleThreadExecutor(); var other = database.getConnection();
+                var ending = other.createStatement()) {
+            other.setAutoCommit(false); // another replica is just ending it
+            ending.execute("UPDATE alert SET status = 'RESOLVED', resolved_at = now() WHERE incident_id = '" + id + "'");
+            ending.execute("UPDATE incident SET quiet_since = now() WHERE id = '" + id + "'");
+            var repeat = sender.submit(() -> fires("shop", "HighErrorRate", since));
+            eventually(() -> sql.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+                    .query(Long.class).single() > 0);
+            other.commit();
+            assertThat(repeat.get()).isEqualTo(id);
+        }
+        clock.ahead(Duration.ofMinutes(40));
+        incidents.closeQuiet();
+        assertThat(incident(id).at("/incident/firing").asInt()).isEqualTo(1);
+        assertThat(stateOf(id)).as("it still fires").isEqualTo("NEEDS_PERSON");
+    }
+
+    @Test
     void whenAllAlertsEndTheIncidentIsQuietAndThenCloses() throws Exception {
         Instant since = clock.instant();
         UUID id = fires("shop", "HighErrorRate", since);

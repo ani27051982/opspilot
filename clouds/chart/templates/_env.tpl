@@ -122,7 +122,7 @@
 {{/* The agent service, the tools and the workers use the same stores. Call with (dict "root" $ "part" name). */}}
 {{- define "opspilot.env.agents" -}}
 {{- $c := .root.Values.config }}
-{{- $reads := has .part (list "agent-service" "tools" "anomaly-watcher") }}
+{{- $reads := has .part (list "agent-service" "tools" "investigator" "anomaly-watcher") }}
 {{ include "opspilot.env.common" .root | trim }}
 {{ include "opspilot.env.kafka" .root | trim }}
 {{- include "opspilot.env.kafkaPython" .root }}
@@ -191,6 +191,8 @@
 {{- else }}
 - {name: PLATFORM_URL, value: {{ include "opspilot.url" (dict "root" . "component" "gateway" "port" 8080) }}}
 - {name: SOURCE_NAME, value: estate}
+# Its telemetry belongs to the same company as its alerts.
+- {name: TENANT, value: {{ (required "sources.estate is needed for the made-up services" .Values.sources.estate).tenant | quote }}}
 - name: SOURCE_SECRET
   valueFrom: {secretKeyRef: {name: {{ include "opspilot.secret" . }}, key: {{ (required "sources.estate is needed for the made-up services" .Values.sources.estate).secretKey }}}}
 - {name: TELEMETRY_URL, value: {{ required "sandbox.telemetryUrl is needed" $s.telemetryUrl | quote }}}

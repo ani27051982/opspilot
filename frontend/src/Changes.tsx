@@ -64,7 +64,7 @@ export function ChangeCard({ change, reload, linked = false }: { change: Change;
       {health && (
         <details>
           <summary>{health.healthy ? "Afterwards the service was well" : "Afterwards the service was not well"}</summary>
-          <Signals name={`${change.number} afterwards`} head={["Signal", "Afterwards", "Should stay below"]} rows={health.signals.map((s) => [s.name, share(s.name, s.value), share(s.name, s.limit)])} />
+          <Signals name={`${change.number} afterwards`} head={["Signal", "Afterwards", "Limit"]} rows={health.signals.map((s) => [s.name, share(s.name, s.value), share(s.name, s.limit)])} />
         </details>
       )}
       {change.approvals.map((vote) => <p key={vote.at}><b>{vote.person} {vote.approved ? "approved" : "said no"}</b>, {time(vote.at)}{vote.note && `: ${vote.note}`}</p>)}

@@ -9,6 +9,11 @@ spring:
   threads:
     virtual:
       enabled: true
+  mvc:
+    async:
+      # Only the export of the audit trail is written this way. After the usual 30 s Tomcat ends such an answer
+      # as if it were complete, so a long trail or a slow line would leave the auditor half a file.
+      request-timeout: 1h
   datasource:
     url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5437/opspilot}
     username: ${DATABASE_USER:opspilot}
@@ -79,6 +84,7 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+        resilience4j.circuitbreaker.calls: true
   tracing:
     sampling:
       probability: ${TRACE_SAMPLING:1.0}

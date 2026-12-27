@@ -1,7 +1,7 @@
 # Author: Animesh Kumar Dubey
 # Azure Kubernetes Service, made by clouds/azure/terraform. Replace every <placeholder> with that
 # `terraform output`. Needs in the cluster: Application Gateway for Containers (ALB controller),
-# External Secrets Operator, cert-manager, a Keycloak and an OpenTelemetry Collector.
+# External Secrets Operator, Prometheus Operator, cert-manager, a Keycloak and an OpenTelemetry Collector.
 images: {registry: <registry_url>}
 
 config:

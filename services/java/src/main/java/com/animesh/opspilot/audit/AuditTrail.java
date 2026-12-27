@@ -80,6 +80,12 @@ public class AuditTrail {
                 .query(Entry.class).list();
     }
 
+    /** True when somebody did this to an incident or change before. */
+    public boolean has(String tenant, String action, String subject) {
+        return sql.sql("SELECT EXISTS (SELECT 1 FROM audit_entry WHERE tenant = ? AND subject = ? AND action = ?)")
+                .params(tenant, subject, action).query(Boolean.class).single();
+    }
+
     public List<String> tenants() {
         return sql.sql("SELECT DISTINCT tenant FROM audit_entry").query(String.class).list();
     }

@@ -37,7 +37,7 @@ locals {
     "keycloak-admin-password"  = random_password.keycloak_admin.result
   }
 
-  # Secrets whose value the owner sets after apply (see the deployment guide).
+  # Secrets whose value the owner sets after apply (see clouds/README.md).
   owner_secrets = [
     "backup-model-key",
     "clickhouse-password",

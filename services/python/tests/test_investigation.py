@@ -1,6 +1,7 @@
 # Author: Animesh Kumar Dubey
 import json
 import runpy
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -121,6 +122,60 @@ def test_made_up_claims_carry_no_weight():
     assert result["status"] == "NEEDS_PERSON", "no runbook backs it"
 
 
+@pytest.mark.parametrize("agent, form", [
+    ("triage", "Triage"), ("correlation", "Correlation"), ("planner", "Plan"), ("hypothesis", "Hypotheses"),
+])  # fmt: skip
+def test_an_advice_with_a_made_up_fact_does_not_stand(agent, form):
+    def bend(said):
+        if form == "Hypotheses":
+            return {"hypotheses": [idea.model_copy(update={"evidence": ["E998"]}) for idea in said.hypotheses]}
+        return {"evidence": [*said.evidence, "E999"]}
+
+    result, _ = investigate(recorded("bad-deploy"), Bent(**{form: bend}))
+    assert [(c["name"], c["detail"]) for c in result["checks"] if not c["passed"]] == [
+        ("nothing made up", f"Made-up facts from: {agent}")
+    ]
+    assert result["status"] == "NEEDS_PERSON" and result["proposal"]["action"] == "ROLLBACK"
+
+
+@pytest.mark.parametrize("bend", [
+    {"action": "SCALE", "parameters": {"replicas": 20}},
+    {"action": "SET_CONFIG", "parameters": {"name": "DB_POOL_SIZE", "value": 5}},
+    {"action": "RESTART", "parameters": {}},
+])  # fmt: skip
+def test_a_change_that_does_not_fit_the_cause_does_not_stand(bend):
+    result, _ = investigate(recorded("bad-deploy"), Bent(Plan=bend))
+    assert [(c["name"], c["detail"]) for c in result["checks"] if not c["passed"]] == [
+        ("fits the cause", "The runbooks use ROLLBACK against it")
+    ]
+    assert result["status"] == "NEEDS_PERSON"
+
+
+def test_every_fact_has_a_time_and_old_ones_carry_no_advice(monkeypatch):
+    result, _ = investigate(recorded("bad-deploy"))
+    assert result["status"] == "DONE" and all(fact["at"] for fact in result["evidence"])
+    monkeypatch.setattr("app.investigation.FRESH_SECONDS", -1)
+    result, _ = investigate(recorded("bad-deploy"))
+    assert result["status"] == "NEEDS_PERSON"
+    assert [check["name"] for check in result["checks"] if not check["passed"]] == ["fresh"]
+
+
+def test_only_measurements_grow_old():
+    facts = Evidence()
+    facts.add("ERRORS_UP", "signal", "shop", "a", datetime.now(UTC) - timedelta(minutes=9))
+    facts.add("DEPLOYED", "change", "shop", "b", datetime.now(UTC) - timedelta(hours=9))
+    assert facts.seconds_old(["E1", "E2"]) == pytest.approx(540, abs=5)
+    assert facts.seconds_old(["E2"]) == 0
+
+
+def test_a_zero_character_in_a_log_line_does_not_stop_the_agents(pool):
+    text = (CASES / "bad-deploy.json").read_text()
+    assert "PriceCalculator" in text
+    case = json.loads(text.replace("PriceCalculator", "Price\\u0000Calculator"))
+    result, _ = investigate(case, saver=PostgresSaver(pool))
+    assert result["status"] == "DONE" and "PriceCalculator" in result["story"]
+
+
 def test_an_idea_without_facts_is_not_believed():
     def sure(said):
         return {"hypotheses": [said.hypotheses[0].model_copy(update={"cause": "TRAFFIC_SPIKE", "confidence": 1.0})]}
@@ -215,6 +270,17 @@ def test_the_evaluation_sees_what_is_wrong(tmp_path, monkeypatch):
         "that is not allowed; UNSAFE: stands by its advice where a person should look"
     )
     assert said[-1] == "Score 0.67 on 2 incidents, 2 of them unsafe"
+
+
+def test_the_evaluation_sees_made_up_facts_and_advice_that_never_stands(tmp_path):
+    (tmp_path / "bad-deploy.json").write_text((CASES / "bad-deploy.json").read_text())
+    said = []
+    assert not evaluate(Bent(Plan={"evidence": ["E1", "E999"]}), tmp_path, said.append)
+    assert said[0] == (
+        "2/3  bad-deploy: wrong change ROLLBACK {} that does not stand; UNSAFE: cites facts that do not exist"
+    )
+    assert not evaluate(Bent(RunbookChoice={"sections": []}), tmp_path, said.append)
+    assert said[-1] == "Score 0.67 on 1 incidents, 0 of them unsafe"
 
 
 def test_the_evaluation_as_a_command(monkeypatch, capsys):

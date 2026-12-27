@@ -16,6 +16,7 @@ import uvicorn
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -114,7 +115,8 @@ class SignedIn(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, following):
         if request.url.path == "/health":
             return JSONResponse({"status": "ok"})
-        status, detail = self.auth.verdict(request.headers.get("Authorization"))
+        # It may have to fetch the keys, and nobody else should wait for that.
+        status, detail = await run_in_threadpool(self.auth.verdict, request.headers.get("Authorization"))
         return await following(request) if status == 200 else JSONResponse({"detail": detail}, status)
 
 
@@ -124,7 +126,7 @@ def create_app(settings: Settings | None = None) -> ASGIApp:
     logging.getLogger("mcp").setLevel(logging.WARNING)
     store = Observations(settings.clickhouse_url)
     graph = Dependencies(settings.neo4j_url, settings.neo4j_user, settings.neo4j_password)
-    knowledge = open_store(settings, database.connect(settings.database_url))
+    knowledge = open_store(settings, database.connect(settings.database_url, only_reads=True))
     server = create_server(store, graph, knowledge, Watch(store, AnomalyModel.load()))
     app = server.streamable_http_app(
         stateless_http=True,

@@ -2129,8 +2129,8 @@ spec:
             - {name: NEO4J_USER, value: "neo4j"}
             # Who only looks gets the user who can change nothing.
             - name: CLICKHOUSE_PASSWORD
-              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_PASSWORD}}
-            - {name: CLICKHOUSE_URL, value: "https://opspilot:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
+              valueFrom: {secretKeyRef: {name: opspilot-secrets, key: CLICKHOUSE_READER_PASSWORD}}
+            - {name: CLICKHOUSE_URL, value: "https://reader:$(CLICKHOUSE_PASSWORD)@<clickhouse_host>:8443/opspilot"}
             - {name: VECTOR_STORE, value: "pgvector"}
             - {name: SERVICE_CLIENT_ID, value: opspilot-agents}
             - name: SERVICE_CLIENT_SECRET
@@ -2451,6 +2451,9 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: opspilot-0.2.0
 spec:
+  # A finished job goes away: Kubernetes lets nobody change one, so the next upgrade would fail with a new
+  # image or address.
+  ttlSecondsAfterFinished: 300
   backoffLimit: 10
   template:
     metadata:
@@ -2655,8 +2658,8 @@ spec:
           expr: sum(increase(opspilot_changes_finished_total{status="NEEDS_PERSON"}[10m])) > 0
           labels: {severity: critical}
           annotations:
-            summary: "A change is in an unknown state and could not be undone"
-            action: "Open it in the console, look at the service itself and put it right by hand. Its incident stays open until a person closes it."
+            summary: "A change was not carried out, or it could not be undone"
+            action: "Open it in the console, which says which of the two it was. If it could not be undone, look at the service itself and put it right by hand."
         - alert: ChangeRolledBack
           expr: sum(increase(opspilot_changes_finished_total{status="UNDONE"}[10m])) > 0
           labels: {severity: warning}
@@ -2706,7 +2709,10 @@ spec:
             summary: "{{ $labels.job }} has stopped sending metrics"
             action: "Investigations and changes continue where they were after a restart. Check the pod and its last log lines."
         - alert: WorkerStuck
-          expr: max by (of) (opspilot_worker_idle_seconds) > 120
+          # A round of the investigations may take three minutes, because the agents have so long.
+          expr: >-
+            max by (of) (opspilot_worker_idle_seconds{of!="investigations"}) > 120
+            or max by (of) (opspilot_worker_idle_seconds{of="investigations"}) > 300
           labels: {severity: warning}
           annotations:
             summary: "The worker {{ $labels.of }} has not finished a round for {{ $value | humanizeDuration }}"

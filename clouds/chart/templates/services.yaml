@@ -48,6 +48,9 @@ kind: Job
 metadata:
   {{- include "opspilot.metadata" (dict "root" $ "suffix" (printf "topics-%s" (.Chart.Version | replace "." "-"))) | nindent 2 }}
 spec:
+  # A finished job goes away: Kubernetes lets nobody change one, so the next upgrade would fail with a new
+  # image or address.
+  ttlSecondsAfterFinished: 300
   backoffLimit: 10
   template:
     metadata:

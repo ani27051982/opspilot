@@ -105,6 +105,7 @@ public class Changes {
                 .map(result -> json.readTree(result).path("proposal"))
                 .filter(advice -> advice.path("action").asString("").equals(wish.action().name())
                         && advice.path("service").asString("").equals(wish.service())
+                        && advice.path("risk").asString("").equals(wish.risk().name())
                         && advice.path("parameters").equals(parameters)).isPresent();
     }
 

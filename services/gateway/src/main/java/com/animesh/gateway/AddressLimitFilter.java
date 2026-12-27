@@ -2,7 +2,6 @@
 package com.animesh.gateway;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
 import org.springframework.cloud.gateway.support.ipresolver.RemoteAddressResolver;
 import org.springframework.cloud.gateway.support.ipresolver.XForwardedRemoteAddressResolver;
 import org.springframework.context.ApplicationContext;
@@ -21,12 +20,12 @@ import reactor.core.publisher.Mono;
  */
 @Component
 public class AddressLimitFilter implements WebFilter, Ordered {
-    private final RedisRateLimiter limiter;
+    private final TimedRateLimiter limiter;
     private final RemoteAddressResolver addresses;
 
     public AddressLimitFilter(ApplicationContext context, @Value("${gateway.address-limit.rate}") int rate,
             @Value("${gateway.address-limit.burst}") int burst, @Value("${gateway.trusted-proxies}") int proxies) {
-        limiter = new RedisRateLimiter(rate, burst, 1);
+        limiter = new TimedRateLimiter(rate, burst);
         limiter.setApplicationContext(context);
         addresses = proxies == 0 ? new RemoteAddressResolver() { }
                 : XForwardedRemoteAddressResolver.maxTrustedIndex(proxies);

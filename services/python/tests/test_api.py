@@ -1,12 +1,14 @@
 # Author: Animesh Kumar Dubey
 from datetime import UTC, date, datetime
 
+import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 
 from app import main
 from app.config import Settings
+from app.knowledge import PineconeKnowledge
 from app.lakehouse import DeltaFolder
 from app.security import ServiceAuth
 from tests.conftest import event, observe
@@ -83,6 +85,27 @@ def test_a_company_adds_its_own_runbook(http, tenant):
     assert found[0]["title"] == "Purple alarm: Bell"
     wrong = http.put("/v1/runbooks/RB-91", params={"tenant": tenant}, json=book | {"sections": []})
     assert wrong.status_code == 422 and wrong.json()["detail"].startswith("sections:")
+
+
+def test_a_new_version_of_a_runbook_leaves_nothing_of_the_old_one(http, tenant):
+    old = {"title": "Purple alarm", "sections": [{"title": "Bell", "text": "Ring the purple bell twice."},
+                                                 {"title": "Horn", "text": "Blow the purple horn."}]}  # fmt: skip
+    new = {"title": "Purple alarm", "sections": [{"title": "Bell", "text": "Never ring the purple bell."}]}
+    for book in (old, new):
+        assert http.put("/v1/runbooks/RB-92", params={"tenant": tenant}, json=book).status_code == 200
+    found = http.get("/v1/runbooks", params={"tenant": tenant, "text": "purple horn"}).json()["sections"]
+    assert [one["text"] for one in found if one["id"].startswith(tenant)] == ["Never ring the purple bell."]
+
+
+def test_a_store_of_runbooks_that_is_away_is_a_503(settings, sign_in, tenant, monkeypatch):
+    def away(_):
+        raise httpx.ConnectError("no Pinecone")
+
+    store = PineconeKnowledge("https://index", "key", httpx.Client(transport=httpx.MockTransport(away)))
+    monkeypatch.setattr(main, "open_store", lambda *_: store)
+    client = TestClient(main.create_app(settings), raise_server_exceptions=False)
+    client.headers["Authorization"] = f"Bearer {sign_in.token()}"
+    assert client.get("/v1/runbooks", params={"tenant": tenant, "text": "errors"}).status_code == 503
 
 
 def test_the_report(http, settings, tenant):

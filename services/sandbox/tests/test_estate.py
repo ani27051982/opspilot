@@ -103,6 +103,18 @@ def test_every_action_can_be_taken_back(kind):
     assert target.restore(action, before) == before
 
 
+def test_a_leak_is_back_when_its_version_is_back():
+    estate = broken("MEMORY_LEAK")
+    target, action = EstateTarget(estate), RIGHT["MEMORY_LEAK"]
+    before, _ = target.apply(action)
+    target.restore(action, before)
+    seen = []
+    for _ in range(18):
+        estate.advance(15)
+        seen.append(estate.healthy("identity-edge"))
+    assert not all(seen)
+
+
 def test_a_restart_has_nothing_to_take_back():
     target = EstateTarget(Estate())
     before, _ = target.apply(Action("RESTART", "web-edge", {}))

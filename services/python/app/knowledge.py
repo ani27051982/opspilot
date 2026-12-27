@@ -26,6 +26,7 @@ from app.config import Settings
 
 SIZE = 384
 SHARED = "*"
+MOST_SECTIONS = 20
 _COMMON = frozenset(
     "a an and are as at be before by for from has in is it its no not of on one or that the this to "
     "was when with".split()
@@ -70,6 +71,7 @@ def _text(document: Document) -> str:
 
 class KnowledgeStore(Protocol):
     def add(self, documents: Iterable[Document]) -> None: ...
+    def remove(self, ids: list[str]) -> None: ...
     def search(self, tenant: str, text: str, kinds: list[str], limit: int) -> list[Found]: ...
 
 
@@ -87,6 +89,10 @@ class PgKnowledge:
                 [(d.id, d.tenant, d.kind, d.title, d.body, d.outcome, str(embed(_text(d)))) for d in documents],
             )
 
+    def remove(self, ids: list[str]) -> None:
+        with self.pool.connection() as db:
+            db.execute("DELETE FROM agents.knowledge WHERE id = ANY(%s)", [ids])
+
     def search(self, tenant: str, text: str, kinds: list[str], limit: int) -> list[Found]:
         with self.pool.connection() as db:
             rows = db.execute(
@@ -100,7 +106,7 @@ class PgKnowledge:
 
 
 class PineconeKnowledge:
-    """The same two calls against a Pinecone index with 384 dimensions and the cosine measure."""
+    """The same calls against a Pinecone index with 384 dimensions and the cosine measure."""
 
     def __init__(self, index_url: str, api_key: str, client: httpx.Client | None = None) -> None:
         self.http = client or httpx.Client(timeout=3)
@@ -122,6 +128,9 @@ class PineconeKnowledge:
             for d in documents
         ]
         self._post("/vectors/upsert", {"vectors": vectors})
+
+    def remove(self, ids: list[str]) -> None:
+        self._post("/vectors/delete", {"ids": ids})
 
     def search(self, tenant: str, text: str, kinds: list[str], limit: int) -> list[Found]:
         answer = self._post(
@@ -160,6 +169,15 @@ def runbook(tenant: str, book: dict) -> list[Document]:
         )
         for number, section in enumerate(book["sections"], 1)
     ]
+
+
+def save_runbook(store: KnowledgeStore, tenant: str, book: dict) -> list[Document]:
+    """A new version takes the place of the old one, also when it has fewer sections."""
+    documents = runbook(tenant, book)
+    store.add(documents)
+    name = documents[0].id.rpartition("#")[0]
+    store.remove([f"{name}#{number}" for number in range(len(documents) + 1, MOST_SECTIONS + 1)])
+    return documents
 
 
 def closed_incident(tenant: str, incident: dict) -> Document:

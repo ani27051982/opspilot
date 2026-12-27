@@ -4,10 +4,10 @@
     triage -> supervisor <-> correlation, hypothesis, runbook, planner -> guard
 
 The specialists collect facts with read-only tools and argue with a language model. What the model says
-only counts where the facts carry it: made-up citations are dropped, confidence is capped by the facts,
-and a change has to be on the list. Every finished step is saved in PostgreSQL, so an investigation
-that was cut off goes on where it stopped. It has 12 model calls and a time limit, and when it cannot
-finish it says so, and a person takes over.
+only counts where the facts carry it: an advice that names a made-up fact does not stand, confidence is
+capped by the facts, and a change has to be on the list and fit the cause. Every finished step is saved
+in PostgreSQL, so an investigation that was cut off goes on where it stopped. It has 12 model calls and
+a time limit, and when it cannot finish it says so, and a person takes over.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ log = logging.getLogger("opspilot.investigation")
 MOST_CALLS = 12
 SECONDS = 170.0
 SURE_ENOUGH = 0.6
+FRESH_SECONDS = 300
 LOOK_BACK = (60, 360)  # minutes in the first round and in the second
 MOST_SERVICES = 6
 LIMITS = {"replicas": (1, 20), "DB_POOL_SIZE": (5, 200), "RETRY_LIMIT": (0, 5)}
@@ -43,6 +44,15 @@ ACTIONS = {
     "NONE": "None of these repairs it, so a person has to act.",
 }
 
+# What the runbooks use against each cause. Nothing on the list repairs the others.
+REPAIRS = {
+    "BAD_DEPLOY": ("ROLLBACK",),
+    "BAD_CONFIG": ("SET_CONFIG",),
+    "MEMORY_LEAK": ("ROLLBACK", "RESTART"),
+    "TRAFFIC_SPIKE": ("SCALE",),
+    "CONSUMER_LAG": ("SCALE",),
+}
+
 
 class State(TypedDict, total=False):
     tenant: str
@@ -51,6 +61,7 @@ class State(TypedDict, total=False):
     facts: list[dict[str, Any]]
     steps: list[dict[str, Any]]
     gaps: list[str]
+    invented: list[str]
     calls: int
     rounds: int
     next: str
@@ -131,7 +142,7 @@ class Investigator:
         config: dict[str, Any] = {"configurable": {"thread_id": run_id}, "recursion_limit": 40}
         begin: State | None = {
             "tenant": tenant, "incident": incident, "until": self.clock() + SECONDS, "facts": [], "steps": [],
-            "gaps": [], "calls": 0, "rounds": 0,
+            "gaps": [], "invented": [], "calls": 0, "rounds": 0,
         }  # fmt: skip
         if self.keeps:
             kept = self.graph.get_state(config).values
@@ -139,7 +150,7 @@ class Investigator:
                 return kept["result"]
             if kept:
                 log.info("The investigation %s goes on after %d steps", run_id, len(kept["steps"]))
-                self.graph.update_state(config, {"until": self.clock() + SECONDS})
+                self.graph.update_state(config, {"until": self.clock() + SECONDS, "invented": kept.get("invented", [])})
                 begin = None
         began = time.monotonic()
         for update in self.graph.stream(begin, config, stream_mode="updates"):
@@ -169,12 +180,21 @@ class Investigator:
             state["gaps"].append(f"The tool {tool.replace('_', ' ')} did not answer")
             return otherwise
 
+    @staticmethod
+    def _cited(state: State, agent: str, facts: Evidence, ids: list[str]) -> list[str]:
+        """The facts that exist. An agent that named another one is remembered for the guard."""
+        known = facts.known(ids)
+        if len(known) < len(set(ids)):
+            state["invented"].append(agent)
+        return known
+
     def _done(self, state: State, agent: str, summary: str, cited: list[str], facts: Evidence, **found: Any) -> State:
         step = {"agent": agent, "summary": summary, "evidence": cited, "at": datetime.now(UTC).isoformat()}
         return {
             "steps": [*state["steps"], step],
             "facts": facts.plain(),
             "gaps": list(dict.fromkeys(state["gaps"])),
+            "invented": list(dict.fromkeys(state["invented"])),
             "calls": state["calls"],
             **found,
         }
@@ -197,7 +217,7 @@ class Investigator:
         facts.impact(service, self._use(state, "impact_of", [], "impact", service=service))
         question = {"incident": incident, "service": profile, "facts": facts.plain()}
         said = self._ask(state, "triage", question, answers.Triage)
-        cited = facts.known(said.evidence)
+        cited = self._cited(state, "triage", facts, said.evidence)
         return self._done(state, "triage", said.summary, cited, facts,
                           triage={"severity": said.severity, "kind": said.kind, "summary": said.summary})  # fmt: skip
 
@@ -253,7 +273,8 @@ class Investigator:
         said = self._ask(state, "correlation", question, answers.Correlation)
         root = said.root_service if said.root_service in names else incident["service"]
         found = {"root": root, "story": said.story, "candidates": candidates, "rounds": state["rounds"] + 1}
-        return self._done(state, "correlation", said.story, facts.known(said.evidence), facts, hypotheses=[], **found)
+        cited = self._cited(state, "correlation", facts, said.evidence)
+        return self._done(state, "correlation", said.story, cited, facts, hypotheses=[], **found)
 
     def _hypothesis(self, state: State) -> State:
         facts, root = Evidence(state["facts"]), state["root"]
@@ -265,7 +286,7 @@ class Investigator:
             found.append({
                 "cause": idea.cause, "title": WORDS[idea.cause], "service": root, "explanation": idea.explanation,
                 "confidence": min(round(idea.confidence, 2), support), "support": support,
-                "evidence": list(dict.fromkeys([*behind, *facts.known(idea.evidence)])),
+                "evidence": list(dict.fromkeys([*behind, *self._cited(state, "hypothesis", facts, idea.evidence)])),
             })  # fmt: skip
         found.sort(key=lambda idea: -idea["confidence"])
         best = found[0]
@@ -293,7 +314,7 @@ class Investigator:
             "advice": state["advice"], "facts": facts.plain(), "actions": ACTIONS,
         }  # fmt: skip
         said = self._ask(state, "planner", question, answers.Plan)
-        plan = {**said.model_dump(), "service": root, "evidence": facts.known(said.evidence)}
+        plan = {**said.model_dump(), "service": root, "evidence": self._cited(state, "planner", facts, said.evidence)}
         if said.runbook not in [section["id"] for section in state["runbooks"]]:
             plan["runbook"] = None
         problem = plan_problem(plan, facts, root)
@@ -306,9 +327,15 @@ class Investigator:
     def _guard(self, state: State) -> State:
         """Rules, and no model: may the advice stand as it is?"""
         facts, best, plan = Evidence(state["facts"]), state["hypotheses"][0], state["plan"]
+        age = facts.seconds_old([*best["evidence"], *plan["evidence"]])
+        repairs = REPAIRS.get(best["cause"], ())
+        fits, invented = plan["action"] in (*repairs, "NONE"), ", ".join(state["invented"])
         checks = [
             ("sure enough", best["confidence"] >= SURE_ENOUGH, f"{best['confidence']:.0%} sure"),
             ("backed by facts", len(best["evidence"]) >= 2, f"{len(best['evidence'])} facts speak for it"),
+            ("nothing made up", not invented, f"Made-up facts from: {invented or 'nobody'}"),
+            ("fresh", age <= FRESH_SECONDS, f"The oldest measurement was taken {age:.0f} seconds ago"),
+            ("fits the cause", fits, f"The runbooks use {' or '.join(repairs) or 'no change'} against it"),
             ("complete", not state["gaps"], "; ".join(state["gaps"]) or "Every tool answered"),
             ("in a runbook", bool(state["runbooks"]), f"{len(state['runbooks'])} sections apply"),
         ]

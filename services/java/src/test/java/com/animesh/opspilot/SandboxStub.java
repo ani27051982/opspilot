@@ -23,6 +23,7 @@ final class SandboxStub {
     volatile String command = "DONE"; // DONE, REFUSED, or lost, 422, 500
     volatile int failsUndos;
     volatile int losesHealth;
+    volatile boolean neverCame;
     final Map<String, AtomicInteger> commands = new ConcurrentHashMap<>();
     final Map<String, AtomicInteger> undos = new ConcurrentHashMap<>();
     final Web web = new Web(this::answer);
@@ -72,6 +73,9 @@ final class SandboxStub {
             if (failsUndos-- > 0) {
                 throw new Web.Refused(503, "");
             }
+            if (neverCame) {
+                return Web.JSON.readTree("{\"status\":\"VOID\",\"detail\":\"The command never came\",\"before\":null,\"after\":null}");
+            }
             return Map.of("status", "UNDONE", "detail", "Put back as it was", "after", Map.of("version", "v2"));
         }
         if (losesHealth-- > 0) {
@@ -97,6 +101,7 @@ final class SandboxStub {
         command = "DONE";
         failsUndos = 0;
         losesHealth = 0;
+        neverCame = false;
         web.broken = 0;
     }
 }

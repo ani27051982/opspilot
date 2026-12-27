@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
+import httpx
 from clickhouse_connect.driver.exceptions import Error as ClickHouseError
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -22,7 +23,7 @@ from app import anomaly, database, telemetry
 from app.anomaly import AnomalyModel, Watch
 from app.config import Settings
 from app.dependencies import Dependencies
-from app.knowledge import open_store, runbook, seeds
+from app.knowledge import MOST_SECTIONS, open_store, save_runbook, seeds
 from app.lakehouse import open_lakehouse, reliability
 from app.observations import SIGNALS, Observations
 from app.resilience import Guard, Unavailable
@@ -42,7 +43,7 @@ class Section(BaseModel):
 
 class Runbook(BaseModel):
     title: str = Field(min_length=3, max_length=200)
-    sections: list[Section] = Field(min_length=1, max_length=20)
+    sections: list[Section] = Field(min_length=1, max_length=MOST_SECTIONS)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(Neo4jError)
     @app.exception_handler(PoolTimeout)
     @app.exception_handler(OperationalError)
+    @app.exception_handler(httpx.HTTPError)
     def away(_: Request, error: Exception) -> JSONResponse:
         log.warning("Something this service needs is away: %r", error)
         return problem(503, "Something this service needs does not answer")
@@ -135,9 +137,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                               "similarity": f.similarity} for f in found]}  # fmt: skip
 
     @app.put("/v1/runbooks/{book}", dependencies=[Checked])
-    def save_runbook(tenant: Tenant, book: str, body: Runbook) -> dict[str, Any]:
-        documents = runbook(tenant, {"id": book, **body.model_dump()})
-        knowledge.add(documents)
+    def write_runbook(tenant: Tenant, book: str, body: Runbook) -> dict[str, Any]:
+        documents = save_runbook(knowledge, tenant, {"id": book, **body.model_dump()})
         return {"sections": [document.id for document in documents]}
 
     @app.get("/v1/reports/reliability", dependencies=[Checked])

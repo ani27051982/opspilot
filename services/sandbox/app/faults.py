@@ -36,9 +36,8 @@ def bad_deploy(estate: Estate, service: Service) -> Change:
 
 def leaking_deploy(estate: Estate, service: Service) -> Change:
     service.leaked = 0.0
-    service.leak_mb = 3.0
     line = "SessionCache: 48211 entries held, none removed"
-    return _deploy(estate, service, Defect(line=line), "Keep sessions in memory")
+    return _deploy(estate, service, Defect(line=line, leak_mb=3.0), "Keep sessions in memory")
 
 
 def small_pool(estate: Estate, service: Service) -> Change:

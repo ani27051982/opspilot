@@ -33,7 +33,6 @@ class Service:
     consumer: bool = False
     traffic: float = 1.0
     outage: bool = False
-    leak_mb: float = 0.0  # memory lost in a second
     up_for: float = 3600.0
     leaked: float = 0.0
     lag: float = 0.0
@@ -51,6 +50,7 @@ class Defect:
     slower: float = 1.0
     errors: float = 0.0
     line: str = ""
+    leak_mb: float = 0.0  # memory lost in a second
 
 
 @dataclass(frozen=True)
@@ -122,10 +122,13 @@ class Estate:
                     waiting.append(service.name)
         return found
 
+    def defect(self, service: Service) -> Defect:
+        return self.defects.get((service.name, service.version), Defect())
+
     def advance(self, seconds: float) -> None:
         for service in self.services.values():
             service.up_for += seconds
-            service.leaked += service.leak_mb * seconds
+            service.leaked += self.defect(service).leak_mb * seconds
             if service.leaked >= MEMORY_MB * 0.65:  # killed for its memory, and it begins again
                 service.leaked = 0.0
                 service.up_for = 0.0
@@ -137,7 +140,7 @@ class Estate:
 
     def signals(self, name: str) -> Signals:
         service = self.services[name]
-        defect = self.defects.get((name, service.version), Defect())
+        defect = self.defect(service)
         rate = service.rate * service.traffic
         cpu = 0.45 * service.traffic * service.usual_replicas / service.replicas
         slower, errors = defect.slower, defect.errors

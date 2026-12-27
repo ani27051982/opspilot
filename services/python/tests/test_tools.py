@@ -11,8 +11,10 @@ import httpx
 import pytest
 import uvicorn
 from mcp import Client
+from psycopg.errors import ReadOnlySqlTransaction
+from starlette.applications import Starlette
 
-from app import tools
+from app import database, tools
 from app.anomaly import AnomalyModel, Watch
 from app.config import Settings
 from app.knowledge import PgKnowledge, seeds
@@ -76,6 +78,34 @@ def test_a_tool_that_fails_is_asked_again_and_then_rests(server, tenant):
         ask("impact_of", tenant, service="shop")
 
 
+def test_one_slow_look_at_the_keys_does_not_stop_the_others():
+    class Slow:
+        def verdict(self, _):
+            time.sleep(1)
+            return 401, "no"
+
+    async def ask():
+        app = Starlette()
+        app.add_middleware(tools.SignedIn, auth=Slow())
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://t") as http:
+            began = time.monotonic()
+            waiting = asyncio.create_task(http.get("/mcp"))
+            await asyncio.sleep(0.05)
+            assert (await http.get("/health")).status_code == 200
+            return time.monotonic() - began, (await waiting).status_code
+
+    took, status = asyncio.run(ask())
+    assert took < 0.5 and status == 401
+
+
+def test_the_tools_cannot_write_to_the_database(pool, database_url):
+    with database.connect(database_url, only_reads=True) as reader:
+        store = PgKnowledge(reader)
+        assert store.search("northwind", "errors", ["runbook"], 1) == []
+        with pytest.raises(ReadOnlySqlTransaction):
+            store.add(seeds())
+
+
 def test_as_a_server_with_sign_in(clickhouse_url, neo4j_url, database_url, pool, sign_in, monkeypatch, tenant, graph):
     settings = Settings.read({
         "CLICKHOUSE_URL": clickhouse_url, "NEO4J_URL": neo4j_url, "NEO4J_PASSWORD": "test-only-1",
@@ -84,9 +114,11 @@ def test_as_a_server_with_sign_in(clickhouse_url, neo4j_url, database_url, pool,
     graph.put(tenant, service("edge", "shop"))
     monkeypatch.setattr(Settings, "read", lambda: settings)
     kept = {}
+    opened, connect = [], database.connect
+    monkeypatch.setattr(database, "connect", lambda *url, **how: opened.append(how) or connect(*url, **how))
     monkeypatch.setattr(tools.uvicorn, "run", lambda app, **options: kept.update(options, app=app))
     runpy.run_path(tools.__file__, run_name="__main__")
-    assert kept["port"] == 8003
+    assert kept["port"] == 8003 and opened == [{"only_reads": True}]
     monkeypatch.undo()
 
     runs = uvicorn.Server(uvicorn.Config(kept["app"], host="127.0.0.1", port=0, log_level="warning"))

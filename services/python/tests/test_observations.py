@@ -68,6 +68,14 @@ def test_complaints_are_counted_by_their_shape_and_secrets_are_removed(store, te
     ("Authorization: Bearer abc.def", "Authorization: [removed]"),
     ("api_key = 12345, retry", "api_key = [removed] retry"),
     ("no tokens here", "no tokens here"),
+    ("max_tokens=4096 tokens: 12", "max_tokens=4096 tokens: 12"),
+    ("DB_PASSWORD=hunter2 for joe", "DB_PASSWORD=[removed] for joe"),
+    ("access_token=abc accessToken: abc", "access_token=[removed] accessToken: [removed]"),
+    ("AWS_SECRET_ACCESS_KEY=abc", "AWS_SECRET_ACCESS_KEY=[removed]"),
+    ("Authorization: Basic am9lOng=", "Authorization: [removed]"),
+    ('{"password": "my secret", "user":"joe"}', '{"password": [removed], "user":"joe"}'),
+    ("{'token': 'abc'}", "{'token': [removed]}"),
+    ("a" * 1_000_000, "a" * 1_000_000),
 ])  # fmt: skip
 def test_secrets_in_log_lines(line, clean):
     assert without_secrets(line) == clean

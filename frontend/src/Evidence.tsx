@@ -43,7 +43,7 @@ function Shown({ service, minutes }: { service: string; minutes: number }) {
         const changes = data.changes.map((c) => ({ at: c.at, what: c.summary }));
         return (
           <>
-            {data.anomaly && <div className={`notice ${data.anomaly.score >= 0.5 ? "warn" : "good"}`} role="status">{data.anomaly.score >= 0.5 ? `Something is unusual here (${percent(data.anomaly.score)}): ${data.anomaly.reasons.join(", ")}.` : "The signals look as they usually do."} <span className="quiet">By {data.anomaly.model}</span></div>}
+            {data.anomaly && <div className={`notice ${data.anomaly.score >= 1 ? "warn" : "good"}`} role="status">{data.anomaly.score >= 1 ? `Something is unusual here (${count(data.anomaly.score, 1)} times the border): ${data.anomaly.reasons.join(", ") || "many signals a little"}.` : "The signals look as they usually do."} <span className="quiet">By {data.anomaly.model}</span></div>}
             <Panel kicker="SIGNALS" title={service}>
               {data.signals.length === 0 ? <p className="quiet">This service said nothing in this time.</p> : (
                 <div className="signals">

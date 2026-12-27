@@ -1,5 +1,5 @@
 # Author: Animesh Kumar Dubey
-# Values the deployment guide and values-azure.yaml need.
+# Values clouds/README.md and clouds/azure/helm/values.yaml need.
 
 output "resource_group" {
   description = "Resource group holding everything."

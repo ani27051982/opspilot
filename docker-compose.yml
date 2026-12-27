@@ -32,7 +32,8 @@ x-stores: &stores
   OIDC_ISSUER_URI: http://localhost:8084/realms/opspilot
   OIDC_JWK_SET_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/certs
   OIDC_TOKEN_URI: http://keycloak:8080/realms/opspilot/protocol/openid-connect/token
-  # pgvector in PostgreSQL. For Pinecone set VECTOR_STORE=pinecone and the two settings below in .env.
+  # pgvector in PostgreSQL. For Pinecone set VECTOR_STORE=pinecone in .env, and there the address of the
+  # index and its key.
   VECTOR_STORE: ${VECTOR_STORE:-pgvector}
   PINECONE_INDEX: ${PINECONE_INDEX:-}
   PINECONE_API_KEY: ${PINECONE_API_KEY:-}
@@ -43,7 +44,7 @@ x-stores: &stores
   DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:-}
   DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:-}
 
-# The agent service and the tools read ClickHouse as a user who can change nothing.
+# The agents, their tools and the agent service know ClickHouse as a user who can change nothing.
 x-reader: &reader
   <<: *stores
   CLICKHOUSE_URL: http://reader:reader-local-only@clickhouse:8123/opspilot
@@ -247,7 +248,7 @@ services:
     <<: *worker
     command: ["python", "-m", "app.worker", "investigations"]
     environment:
-      <<: *stores
+      <<: *reader
       SERVICE_CLIENT_ID: opspilot-agents
       SERVICE_CLIENT_SECRET: local-agents-secret
       TOOLS_URL: http://tools:8000/mcp

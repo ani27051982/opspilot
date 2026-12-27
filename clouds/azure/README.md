@@ -4,7 +4,11 @@
 
 ![What Terraform and the chart make](../../docs/architecture/deployment-azure.png)
 
-AKS, a virtual network with NAT, Event Hubs with its Kafka endpoint, Azure Database for PostgreSQL, Azure Managed Redis, Blob Storage with immutable versions, Key Vault and Container Registry. The pods sign in with workload identity.
+AKS, a virtual network with NAT, Event Hubs with its Kafka endpoint, Azure Database for PostgreSQL, Azure Managed Redis, Blob Storage with immutable versions, Key Vault and Container Registry. The API writes audit files, and External Secrets reads Key Vault, with workload identity. PostgreSQL, Event Hubs and Redis take a password or key, which Terraform puts into Key Vault.
+
+Application Gateway for Containers needs an `ApplicationLoadBalancer` named `opspilot-alb` in the namespace
+`alb-infra`, with the subnet from `terraform output alb_subnet_id`, and a certificate for your name in the Secret
+`opspilot-tls`.
 
 - [terraform/](terraform): the cloud's own parts
 - [helm/values.yaml](helm/values.yaml): the settings of the [chart](../chart) for this cloud

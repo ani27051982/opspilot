@@ -118,6 +118,8 @@ class KubernetesTarget:
         return _facts(deployment), _facts(after)
 
     def restore(self, action: Action, before: dict) -> dict:
+        if action.kind == "RESTART":  # nothing about a restart can be taken back
+            return self.facts(action.service)
         body = _exactly(before["template"]) if action.kind in ("ROLLBACK", "SET_CONFIG") else {"spec": {}}
         body["spec"]["replicas"] = before["replicas"]
         return _facts(self._patch(action.service, body))

@@ -1,7 +1,8 @@
 // Author: Animesh Kumar Dubey
 // An alert storm at a steady rate and then at twice that rate, while fifty people work in the console.
-// Nine of ten alerts were sent before, as real monitoring does. run_load.py starts this and afterwards
-// compares the counts with the database.
+// All messages are about 200 alerts, so nearly every one is a repeat, as with real monitoring, and one of
+// five is the very same message again. run_load.py starts this and afterwards compares the counts with the
+// database.
 import http from 'k6/http';
 import crypto from 'k6/crypto';
 import { check, sleep } from 'k6';

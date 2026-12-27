@@ -117,7 +117,8 @@ def test_a_restart_only_marks_the_pods(cluster, target):
     was, _ = target.apply(action)
     marks = cluster.patches[0]["spec"]["template"]["metadata"]["annotations"]
     assert "kubectl.kubernetes.io/restartedAt" in marks
-    assert target.restore(action, was)["replicas"] == 3
+    target.apply(Action("SCALE", "shop", {"replicas": 6}))
+    assert target.restore(action, was)["replicas"] == 6, "nothing about a restart can be taken back"
 
 
 def test_what_the_cluster_refuses_does_not_help(cluster, target):

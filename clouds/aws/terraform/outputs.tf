@@ -1,5 +1,5 @@
 # Author: Animesh Kumar Dubey
-# Values the deployment guide and values-aws.yaml need.
+# Values clouds/README.md and clouds/aws/helm/values.yaml need.
 
 output "region" {
   description = "AWS Region."

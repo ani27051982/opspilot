@@ -8,7 +8,8 @@ export const percent = (share: number, digits = 0) => number(digits, { style: "p
 export const time = (at: string) =>
   new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const clock = (at: string) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-export const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+/** A whole day of a report. Reports count in UTC, and west of it the day would become the one before. */
+export const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 const span = (minutes: number) => {
   if (minutes < 60) return `${minutes} min`;

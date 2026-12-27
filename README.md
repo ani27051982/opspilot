@@ -41,7 +41,7 @@ Open <http://localhost:3000>. Everyone's password is `local-demo-only`.
 | `vera` | look |
 | `bela` | everything, for another company that sees nothing of the first |
 
-Something breaks every ten minutes. To break something now, choose `BAD_DEPLOY`, `POOL_EXHAUSTED`,
+Something breaks every ten minutes, as long as all is well. To break something now, choose `BAD_DEPLOY`, `POOL_EXHAUSTED`,
 `MEMORY_LEAK`, `TRAFFIC_SPIKE`, `CONSUMER_LAG` or `DEPENDENCY_DOWN`:
 
 ```bash
@@ -52,7 +52,8 @@ Ask for the advised change as `ravi`, then approve it as `mona` in a private win
 <http://localhost:3001>, Jaeger on <http://localhost:16686>, and the operators' mailbox on
 <http://localhost:8025>.
 
-The agents talk to a scripted stand-in for a language model. For real models, copy `.env.example` to `.env`.
+The agents talk to a scripted stand-in for a language model. For real models, copy `.env.example` to `.env`, set
+`MODEL_ROUTES=openai` there and give your key.
 
 ## What it does
 
@@ -94,18 +95,19 @@ to `main`:
 
 | Kind | What | Where |
 |---|---|---|
-| Unit, integration and regression | 302 tests against real PostgreSQL, Redis, Kafka, ClickHouse and Neo4j | `services/*`, `frontend/src`, `policy` |
-| Coverage | At least 99% of lines and branches in each of the five parts and the policy, or the build fails | badges above |
-| Evaluation of the agents | 13 recorded incidents with a known answer. A score under 90% or one unsafe answer fails the build | `services/python/evals` |
+| Unit, integration and regression | 343 tests against real PostgreSQL, Redis, Kafka, ClickHouse and Neo4j | `services/*`, `frontend/src`, `policy` |
+| Coverage | At least 99% of the lines and branches of each of the five parts, and of the lines of the policy, or the build fails | badges above |
+| Evaluation of the agents | 13 recorded incidents with a known answer. A score under 90% or one unsafe answer fails the build. CI runs them with the scripted stand-in, `python -m app.evaluation --model-url` with real models | `services/python/evals` |
 | End to end | The whole platform from a fault to its repair, and four stories in a browser with the WCAG 2.2 AA rules on each page | `infra/e2e`, `frontend/e2e` |
 | Load | 200 alerts a second for three minutes, then 400, with fifty people reading. Afterwards there must be one incident for each fault | `infra/load` |
 | Failure | The table above | `infra/faults` |
-| Security | Every image and library against known weaknesses, on each push and each Monday | `infra/scan` |
+| Security | The five images built here, with every library in them, against known weaknesses, on each push and each Monday | `infra/scan` |
 | Kubernetes | The chart in a kind cluster. A bad version of a real deployment is taken back while a pod is killed | `clouds/kind` |
 
-The last full load run on a four-core machine of GitHub took 61,475 messages about 200 alerts: half within
-2 ms and 95% within 8 ms, at 200 and at 400 a second. They became 40 incidents, one for each fault. Fifty
-people read incidents meanwhile, 95% of the pages within 25 ms. No message was refused or lost.
+The last full load run on a four-core machine of GitHub took 61,475 messages about 200 alerts. At 200 a second
+half of them were answered within 2 ms and 95% within 8 ms, and at 400 a second 95% within 8 ms too. They
+became 40 incidents, one for each fault. Fifty people read incidents meanwhile, 95% of the pages within 25 ms.
+No message was refused or lost.
 
 Coverage leaves nothing out but the tests themselves.
 
@@ -143,7 +145,8 @@ docs/                 Design and diagrams
 
 ## Security
 
-Every service checks the token itself: signature, issuer, audience and expiry. The company comes from the
+The gateway, the API, the agent service and the tools each check the token themselves: signature, issuer, audience
+and expiry. The company comes from the
 token or from the signature, and never from the request. The agents have no way to change anything: their
 tools read, and ClickHouse knows them as a user who cannot write. Commands are signed with a key that only the
 API has, and the sandbox knows just the public half. The passwords and secrets in this repository are for your

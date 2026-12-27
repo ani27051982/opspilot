@@ -120,7 +120,7 @@ export const evidence = (changes: Partial<Evidence> = {}): Evidence => ({
   changes: [{ kind: "DEPLOYMENT", at: after(30), version: "2.18.4", previous_version: "2.18.3", summary: "Version 2.18.4", by: "pipeline" }, { kind: "CONFIG", at: after(-30), version: "", previous_version: "", summary: "DB_POOL_SIZE is 5", by: "mona" }],
   complaints: [{ line: "Connection is not available", level: "ERROR", times: 1204, first: AT, last: after(59) }],
   calls: [{ service: "payments-api", calls: 5000, failing: 0.183, p95: 1900 }],
-  anomaly: { model: "signals:1", score: 0.97, reasons: ["Failing requests are unusual"] }, ...changes,
+  anomaly: { model: "anomaly:1", score: 6.5, reasons: ["failing requests", "response time"] }, ...changes,
 });
 export const agentRun = (changes: Partial<AgentRun> = {}): AgentRun => ({
   runId: "r-1", incidentId: "i-1", number: "INC-1001", title: "Checkout is slow", status: "DONE", requestedBy: "system", startedAt: AT, finishedAt: after(0.2), reason: null,

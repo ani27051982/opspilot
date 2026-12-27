@@ -51,12 +51,13 @@ config:
     pathStyle: false
     keepFor: P2555D
     keysFromSecret: false            # false: the pod's own cloud identity
-  vectorStore: {kind: pgvector, pineconeIndex: ""}     # or pinecone
+  # Or pinecone, with the address of the index (https://<index>-<project>.svc.<region>.pinecone.io), not its name.
+  vectorStore: {kind: pgvector, pineconeIndex: ""}
   otelEndpoint: ""                   # e.g. http://otel-collector:4318. Empty: no traces, metrics or logs.
 
 # The companies whose services the anomaly model watches.
 tenants: [northwind]
-# Who may send alerts, incidents' news and deployments, for which company, and the key of its secret:
+# Who may send alerts, services and deployments, for which company, and the key of its secret:
 #   monitoring: {tenant: northwind, secretKey: MONITORING_SOURCE_SECRET}
 sources: {}
 

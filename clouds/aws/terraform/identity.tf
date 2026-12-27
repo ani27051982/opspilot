@@ -3,6 +3,7 @@
 # through its service account, so no access keys exist anywhere.
 #
 #   kube-system/aws-load-balancer-controller -> manage the ALB of the public Gateway
+#   kube-system/ebs-csi-controller-sa         -> make volumes
 #   external-secrets/external-secrets         -> read this environment's Secrets Manager secrets
 #   <app_namespace>/opspilot-api             -> MSK (IAM auth), write audit files
 #   <app_namespace>/opspilot-agents          -> MSK
@@ -19,6 +20,22 @@ module "pod_identity_lb_controller" {
       cluster_name    = module.eks.cluster_name
       namespace       = "kube-system"
       service_account = "aws-load-balancer-controller"
+    }
+  }
+}
+
+module "pod_identity_ebs_csi" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "~> 2.12"
+
+  name                      = "${local.name}-ebs-csi"
+  attach_aws_ebs_csi_policy = true
+
+  associations = {
+    this = {
+      cluster_name    = module.eks.cluster_name
+      namespace       = "kube-system"
+      service_account = "ebs-csi-controller-sa"
     }
   }
 }
@@ -46,8 +63,9 @@ module "pod_identity_external_secrets" {
 locals {
   msk_statements = [
     {
-      sid       = "MskCluster"
-      actions   = ["kafka-cluster:Connect", "kafka-cluster:DescribeCluster"]
+      sid = "MskCluster"
+      # Every producer here is idempotent, which has a permission of its own.
+      actions   = ["kafka-cluster:Connect", "kafka-cluster:DescribeCluster", "kafka-cluster:WriteDataIdempotently"]
       resources = [aws_msk_serverless_cluster.events.arn]
     },
     {

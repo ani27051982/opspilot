@@ -20,9 +20,9 @@ it("shows the numbers and the most serious incidents first", async () => {
   const api = backend({ "GET /overview": [overview()], "GET /incidents": [page([line(), line({ id: "i-2", number: "INC-1002", severity: "SEV3", status: "NEEDS_PERSON", rootService: null, assignee: "mona", firing: 0 })])] });
   await open("", "Incident intelligence");
   const numbers = await screen.findByRole("region", { name: "Incident numbers" });
-  expect(numbers).toHaveTextContent("1 of severity 1");
+  expect(numbers).toHaveTextContent("1 of severity 1 or 2");
   expect(numbers).toHaveTextContent("42 min");
-  expect(numbers).toHaveTextContent("75% of 8 changes helped, 1 undone");
+  expect(numbers).toHaveTextContent("In 7 days 75% of 8 changes helped, 1 undone");
   expect(await screen.findByRole("link", { name: "INC-1001" })).toHaveAttribute("href", "#/incidents/i-1");
   expect(screen.getByText("Starts in payments-api")).toBeVisible();
   expect(screen.getByText("With mona")).toBeVisible();
@@ -42,8 +42,8 @@ it("says so when the agents or the sandbox are away, and when there is nothing t
   expect(await screen.findByText(/The agents do not answer/)).toBeVisible();
   expect(screen.getByText(/The sandbox does not answer/)).toBeVisible();
   expect(screen.getByText("None yet")).toBeVisible();
-  expect(screen.getByText("No change was needed")).toBeVisible();
-  expect(screen.getByText("None of severity 1")).toBeVisible();
+  expect(screen.getByText("No change ran in 7 days")).toBeVisible();
+  expect(screen.getByText("None of severity 1 or 2")).toBeVisible();
   expect(await screen.findByText("Nothing is wrong right now.")).toBeVisible();
   await act(() => vi.advanceTimersByTimeAsync(5000));
   expect(screen.getByText("2 days")).toBeVisible();
@@ -122,7 +122,7 @@ it("filters and pages through the incidents", async () => {
 it("shows what a service says, with its deployments as lines", async () => {
   const api = backend({ "GET /services": [services], "GET /services/checkout-api/evidence": [evidence()], "GET /logs": [{ lines: [{ service: "ledger", at: after(1), level: "WARN", body: "timeout after 3 s" }] }, { lines: [] }] });
   await open("evidence", "What the services say");
-  expect(await screen.findByText(/Something is unusual here \(97%\)/)).toBeVisible();
+  expect(await screen.findByText(/Something is unusual here \(6.5 times the border\): failing requests, response time\./)).toBeVisible();
   const titles = (await screen.findAllByRole("img")).map((chart) => chart.getAttribute("aria-label"));
   expect(titles[0]).toMatch(/^Failing requests from .* now 17.4%$/);
   expect(titles[1]).toMatch(/^Response time.* now 1,940 ms$/);
@@ -149,8 +149,8 @@ it("shows what a service says, with its deployments as lines", async () => {
 });
 
 it("says plainly when a service is quiet, and changes the service", async () => {
-  const quiet = evidence({ service: "ledger", signals: [{ name: "cpu", points: [{ at: after(0), value: 0 }] }], changes: [], complaints: [], calls: [], anomaly: { model: "signals:1", score: 0.02, reasons: [] } });
-  backend({ "GET /services": [services], "GET /services/ledger/evidence": [quiet], "GET /services/checkout-api/evidence": [evidence({ signals: [], anomaly: null })] });
+  const quiet = evidence({ service: "ledger", signals: [{ name: "cpu", points: [{ at: after(0), value: 0 }] }], changes: [], complaints: [], calls: [], anomaly: { model: "anomaly:1", score: 0.97, reasons: ["traffic"] } });
+  backend({ "GET /services": [services], "GET /services/ledger/evidence": [quiet], "GET /services/checkout-api/evidence": [evidence({ signals: [], anomaly: { model: "anomaly:1", score: 1, reasons: [] } })] });
   await open("evidence/ledger", "What the services say");
   expect(await screen.findByText(/The signals look as they usually do/)).toBeVisible();
   expect(screen.getByText("No warning and no error.")).toBeVisible();
@@ -158,7 +158,7 @@ it("says plainly when a service is quiet, and changes the service", async () => 
   expect(screen.getByText("Nothing was changed.")).toBeVisible();
   await userEvent.selectOptions(screen.getByLabelText("Service"), "checkout-api");
   expect(await screen.findByText("This service said nothing in this time.")).toBeVisible();
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText(/1 times the border\): many signals a little\./)).toBeVisible();
 });
 
 it("has nothing to show without services", async () => {
@@ -176,7 +176,7 @@ it("lists what the agents did and how good the signal model is", async () => {
   expect(rows[1]).toHaveTextContent("Found the causeA bad deployment91%5 times12 s");
   expect(rows[2]).toHaveTextContent("RunningNoneRunning");
   expect(rows[3]).toHaveTextContent("No answer within 90 s");
-  expect(await screen.findByText(/false alarm in 0.14%/)).toBeVisible();
+  expect(await screen.findByText(/on 20,000 ordinary windows of five minutes\. On 10,000 others it raised a false alarm in 0.14%/)).toBeVisible();
   expect(screen.getByText("Memory leak")).toBeVisible();
 });
 

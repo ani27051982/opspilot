@@ -94,7 +94,7 @@ class EstateTarget:
         service = estate.services[action.service]
         if action.kind == "ROLLBACK":
             service.version, service.previous = service.previous, service.version
-            service.up_for, service.leaked, service.leak_mb = 0.0, 0.0, 0.0
+            service.up_for, service.leaked = 0.0, 0.0
         elif action.kind == "RESTART":
             service.up_for, service.leaked = 0.0, 0.0
         elif action.kind == "SCALE":
@@ -114,7 +114,7 @@ class EstateTarget:
         warnings = [f"{name} would get worse" for name in worse]
         if _well(without[own]):
             warnings.append("The service is well without it")
-        if changed.services[own].leak_mb:
+        if changed.defect(changed.services[own]).leak_mb:
             warnings.append("The memory would fill up again, so this only buys time")
         if action.kind in ("ROLLBACK", "RESTART") and self.estate.services[own].replicas == 1:
             warnings.append("There is one replica, so the service would be away for a moment")

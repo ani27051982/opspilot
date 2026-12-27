@@ -1,8 +1,8 @@
 # Author: Animesh Kumar Dubey
-# Every push: tests of the five parts and the policy with a 99% gate on lines and branches, a security scan of every
-# image, the Helm chart in a kind cluster, Terraform checks for AWS, Azure and Google Cloud (validate
-# only: nothing is created in any cloud), and the whole platform end to end, in a browser too. The load
-# test, the failure tests and the evaluation of the agents run on main. Every Monday the images are scanned again.
+# Every push: tests of the five parts and the policy, the evaluation of the agents among them, with a 99% gate
+# on coverage, a security scan of every image, the Helm chart in a kind cluster, Terraform checks for AWS,
+# Azure and Google Cloud (validate only: nothing is created in any cloud), and the whole platform end to end,
+# in a browser too. The load test and the failure tests run on main. Every Monday the images are scanned again.
 name: CI
 on:
   push:

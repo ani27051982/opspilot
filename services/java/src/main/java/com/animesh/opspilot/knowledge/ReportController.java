@@ -42,7 +42,7 @@ public class ReportController {
 
     /** Quoted, and never the start of a formula when a spreadsheet opens the file. */
     static String cell(String value) {
-        String safe = value.matches("(?s)[=+@\t\r].*|-[^0-9].*") ? "'" + value : value;
+        String safe = value.matches("(?s)[=+@\t\r].*|-(?![0-9]+(\\.[0-9]+)?$).*") ? "'" + value : value;
         return safe.matches("[A-Za-z0-9 .:_-]*") ? safe : '"' + safe.replace("\"", "\"\"") + '"';
     }
 }

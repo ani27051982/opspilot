@@ -2,7 +2,7 @@
 """What the services sent: metrics, log lines, traces and changes, kept in ClickHouse.
 
 Everything is asked for one company at a time. The tools of the agents use a ClickHouse user that may
-only read (infra/clickhouse/users.xml), so nothing an agent does can change what was observed.
+only read (infra/clickhouse/reader.xml), so nothing an agent does can change what was observed.
 """
 
 from __future__ import annotations
@@ -147,11 +147,14 @@ class Observations:
         )  # fmt: skip
 
 
+_NAMES = r"(?:password|passwd|secret|token|api[_-]?key|authorization)"
+# Also as a part of a name (DB_PASSWORD, accessToken) and as JSON. The lengths keep long lines quick.
 _SECRETS = re.compile(
-    r"(?i)\b(password|passwd|secret|token|api[_-]?key|authorization)\b(\s*[=:]\s*|\s+)(bearer\s+)?\S+"
+    rf"(?i)((?<![\w-])[\w-]{{0,60}}{_NAMES}(?:[_-][\w-]{{0,60}})?[\"']?\s*[=:]\s*|\b{_NAMES}\b\s+)"
+    r"(?:(?:bearer|basic)\s+)?(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\S+)"
 )
 
 
 def without_secrets(line: str) -> str:
     """Log lines go to people and to a language model, and some services write down what they should not."""
-    return _SECRETS.sub(r"\1\2[removed]", line)
+    return _SECRETS.sub(r"\1[removed]", line)

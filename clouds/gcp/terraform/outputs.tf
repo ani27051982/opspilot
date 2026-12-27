@@ -1,5 +1,5 @@
 # Author: Animesh Kumar Dubey
-# Values the deployment guide and values-gcp.yaml need.
+# Values clouds/README.md and clouds/gcp/helm/values.yaml need.
 
 output "project_id" {
   description = "Google Cloud project id."
@@ -60,7 +60,7 @@ output "audit_bucket" {
 }
 
 output "public_static_ip_name" {
-  description = "Global static IP name for publicRoute.addresses in values-gcp.yaml."
+  description = "Global static IP name for publicRoute.addresses in helm/values.yaml."
   value       = google_compute_global_address.public.name
 }
 

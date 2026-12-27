@@ -9,17 +9,23 @@ export function useLive<T>(path: string | null, seconds = 10): Live<T> {
   const [state, setState] = useState<{ path: string | null; data?: T; error?: string }>({ path });
   const current = useRef(path);
   current.current = path;
+  const asked = useRef(0);
+  const shown = useRef(0);
 
   const reload = useCallback(async () => {
     if (path === null) return;
+    const turn = ++asked.current;
     let next: { data?: T; error?: string };
     try {
       next = { data: await get<T>(path), error: undefined };
     } catch (error) {
       next = { error: (error as Error).message };
     }
-    // An answer for a page that was left does not belong on the new one.
-    if (current.current === path) setState((old) => ({ data: old.path === path ? old.data : undefined, path, ...next }));
+    // An answer for a page that was left does not belong on the new one, and a slow answer to an older
+    // question must not replace a newer one.
+    if (current.current !== path || turn < shown.current) return;
+    shown.current = turn;
+    setState((old) => ({ data: old.path === path ? old.data : undefined, path, ...next }));
   }, [path]);
 
   useEffect(() => {

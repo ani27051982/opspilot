@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 CAUSES = ("BAD_DEPLOY", "BAD_CONFIG", "MEMORY_LEAK", "TRAFFIC_SPIKE", "CONSUMER_LAG", "DEPENDENCY_DOWN", "UNKNOWN")
@@ -63,7 +63,7 @@ class Fact:
     kind: str  # signal, change, log, trace, model or dependency
     service: str
     text: str
-    at: str | None = None
+    at: str | None = None  # when it happened, or when it was measured
 
 
 class Evidence:
@@ -73,9 +73,11 @@ class Evidence:
         self.facts = [Fact(**fact) for fact in facts]
 
     def add(self, code: str, kind: str, service: str, text: str, at: Any = None) -> None:
+        text = text.replace("\0", "")  # PostgreSQL, which keeps the steps, takes no zero characters
         if any((f.code, f.kind, f.service, f.text) == (code, kind, service, text) for f in self.facts):
             return
-        self.facts.append(Fact(f"E{len(self.facts) + 1}", code, kind, service, text, at and str(at)))
+        self.facts.append(Fact(f"E{len(self.facts) + 1}", code, kind, service, text,
+                               str(at or datetime.now(UTC).isoformat())))  # fmt: skip
 
     def plain(self) -> list[dict[str, Any]]:
         return [asdict(fact) for fact in self.facts]
@@ -84,6 +86,12 @@ class Evidence:
         """The cited facts that exist. Whatever else a model cites was made up."""
         there = {fact.id for fact in self.facts}
         return [i for i in dict.fromkeys(ids) if i in there]
+
+    def seconds_old(self, ids: Iterable[str]) -> float:
+        """The age of the oldest measurement among these facts. A deployment or a log line may be older."""
+        wanted, now = set(ids), datetime.now(UTC)
+        measured = [f for f in self.facts if f.id in wanted and f.kind in ("signal", "trace", "model") and f.at]
+        return max(((now - datetime.fromisoformat(f.at)).total_seconds() for f in measured), default=0.0)
 
     def codes(self, service: str) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}

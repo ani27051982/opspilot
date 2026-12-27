@@ -134,7 +134,7 @@ class KnowledgeTest extends Platform {
                 .andExpect(header().string("Content-Disposition", "attachment; filename=reliability-2026-12-01-2026-12-31.csv"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(file.split("\r\n")).containsExactly("service,incidents,sev1,alerts,medianMinutes,longestMinutes",
-                "shop,3,1,9,20.5,30", "\"'=1+1\",\"a,\"\"b\"\"\",\"'-x\",,,");
+                "shop,3,1,9,20.5,30", "\"'=1+1\",\"a,\"\"b\"\"\",\"'-x\",\"'-1+1\",-1.5,");
         mvc.perform(get("/api/v1/reports/reliability?from=x&to=y").with(ravi())).andExpect(status().isBadRequest());
     }
 }

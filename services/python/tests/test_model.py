@@ -113,6 +113,13 @@ def test_an_empty_answer_without_usage_is_no_answer(store):
         ask(model)
 
 
+def test_zero_characters_are_left_out(store):
+    text = '{"next": "runbook", "why": "a\\u0000b"}'
+    answers = httpx.MockTransport(lambda _: httpx.Response(200, json={"choices": [{"message": {"content": text}}]}))
+    model = GatewayModel("http://gateway/v1", Budget(store, 1000), httpx.Client(transport=answers))
+    assert model.ask("northwind", "x", {}, NextStep, 30).why == "ab"
+
+
 def test_the_stand_in_knows_only_the_agents(server):
     assert server.get("/health").json() == {"status": "ok"}
     hello = [{"role": "system", "content": "Hi"}, {"role": "user", "content": "{}"}]

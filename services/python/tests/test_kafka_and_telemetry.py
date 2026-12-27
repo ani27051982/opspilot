@@ -84,6 +84,37 @@ def test_a_worker_with_a_real_broker(broker, monkeypatch):
     assert messages[0].value() == b"rubbish"
 
 
+def test_a_failed_batch_is_read_again_after_a_restart(broker, monkeypatch):
+    monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", broker)
+    admin = AdminClient({"bootstrap.servers": broker})
+    admin.create_topics([NewTopic("two", 2, 1)])["two"].result(30)
+    producer = kafka.producer()
+    for part in range(2):
+        for number in range(4):
+            body = json.dumps(event("x", {}, f"{part}-{number}")).encode()
+            producer.produce("two", body, partition=part)
+    assert producer.flush(10) == 0
+    failed, done, stop = [], [], SimpleNamespace(wait=lambda _: None)
+
+    def handle(events):
+        ids = [e["eventId"] for e in events]
+        if not failed:
+            failed.extend(ids)
+            raise OSError("away")
+        done.extend(ids)
+
+    until = time.monotonic() + 60
+    first = worker.Worker("two", ["two"], handle, kafka.consumer("two"), producer, batch=4)
+    while not done and time.monotonic() < until:
+        first.round(stop)  # the first batch fails, and the next one that works is from the other partition
+    first.consumer.close()
+    second = worker.Worker("two", ["two"], handle, kafka.consumer("two"), producer, batch=4)
+    while len(done) < 8 and time.monotonic() < until:
+        second.round(stop)
+    second.consumer.close()
+    assert sorted(done) == [f"x-{part}-{number}" for part in range(2) for number in range(4)]
+
+
 def test_a_broker_that_does_not_answer_is_an_error(monkeypatch):
     client = SimpleNamespace(produce=lambda *_, **__: None, flush=lambda _: 1)
     with pytest.raises(kafka.DeliveryError, match="no answer"):
@@ -131,6 +162,64 @@ def test_a_guard_opens_rests_and_recovers():
     assert guard.call(lambda: "back") == "back" and not guard.open
     with pytest.raises(Unavailable, match="too many"):
         guard.call(lambda: guard.call(lambda: 1))
+
+
+def at_the_same_time(guard, calls):
+    """Runs the calls in threads of their own. Returns how each one ended, and how long all of them took."""
+    ends, began = [], time.monotonic()
+
+    def one(fn):
+        try:
+            ends.append(guard.call(fn))
+        except Unavailable as error:
+            ends.append(str(error))
+
+    threads = [threading.Thread(target=one, args=(fn,)) for fn in calls]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return ends, time.monotonic() - began
+
+
+def test_calls_behind_a_guard_run_side_by_side():
+    together = threading.Barrier(3, timeout=5)  # breaks when they come one after the other
+    ends, _ = at_the_same_time(Guard("thing", failures=3, open_for=60, at_once=3), [together.wait] * 3)
+    assert sorted(ends) == [0, 1, 2]
+
+
+def test_a_breaker_counts_calls_that_run_side_by_side():
+    guard, together = Guard("thing", failures=2, open_for=60, at_once=4), threading.Barrier(4, timeout=5)
+
+    def fail():
+        together.wait()
+        raise httpx.ConnectError("refused")
+
+    def late():
+        together.wait()
+        time.sleep(0.3)
+        return "late"
+
+    ends, _ = at_the_same_time(guard, [fail, fail, fail, late])
+    assert guard.open and "late" in ends, "an answer counts, also when others have failed since"
+
+
+def test_after_the_rest_one_call_tries_and_nobody_waits_for_it():
+    guard, trying = Guard("thing", failures=1, open_for=0.05, at_once=4), threading.Event()
+    with pytest.raises(Unavailable):
+        guard.call(lambda: {}["nothing"])
+    time.sleep(0.1)
+    answer = threading.Event()
+    trial = threading.Thread(target=guard.call, args=(lambda: (trying.set(), answer.wait(5)),))
+    trial.start()
+    assert trying.wait(5)
+    began = time.monotonic()
+    with pytest.raises(Unavailable, match="resting"):
+        guard.call(lambda: "too early")
+    assert time.monotonic() - began < 1
+    answer.set()
+    trial.join()
+    assert guard.call(lambda: "back") == "back"
 
 
 class Metrics(MetricExporter):

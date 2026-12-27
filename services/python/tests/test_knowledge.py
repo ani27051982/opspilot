@@ -14,6 +14,7 @@ from app.knowledge import (
     embed,
     open_store,
     runbook,
+    save_runbook,
     seeds,
 )
 
@@ -83,6 +84,20 @@ def test_pinecone_gets_the_same_questions():
         "/vectors/upsert", "key", {"tenant": "n", "kind": "runbook", "title": "t", "body": "b"})  # fmt: skip
     assert question == "/query"
     assert search["filter"] == {"tenant": {"$in": ["n", SHARED]}, "kind": {"$in": ["runbook"]}}
+
+
+def test_pinecone_forgets_the_sections_that_a_new_version_does_not_have():
+    asked = []
+
+    def answer(request):
+        asked.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json={})
+
+    store = PineconeKnowledge("https://index", "key", httpx.Client(transport=httpx.MockTransport(answer)))
+    book = {"id": "RB-90", "title": "Purple", "sections": [{"title": "Bell", "text": "Ring it."}]}
+    assert [d.id for d in save_runbook(store, "n", book)] == ["n/RB-90#1"]
+    assert [path for path, _ in asked] == ["/vectors/upsert", "/vectors/delete"]
+    assert asked[1][1] == {"ids": [f"n/RB-90#{number}" for number in range(2, 21)]}
 
 
 def test_the_setting_chooses_the_store(pool):

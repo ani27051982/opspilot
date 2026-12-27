@@ -24,8 +24,9 @@ CREATE INDEX IF NOT EXISTS knowledge_by_tenant ON agents.knowledge (tenant, kind
 """
 
 
-def connect(url: str, size: int = 5) -> ConnectionPool:
+def connect(url: str, size: int = 5, only_reads: bool = False) -> ConnectionPool:
     """Opens without waiting, so the service starts while the database is still coming up."""
+    limits = "-c statement_timeout=10000 -c search_path=agents,public"
     return ConnectionPool(
         url,
         min_size=1,
@@ -34,7 +35,7 @@ def connect(url: str, size: int = 5) -> ConnectionPool:
         open=True,
         # The steps of an investigation are kept by LangGraph, which asks for these three.
         kwargs={"row_factory": dict_row, "autocommit": True, "prepare_threshold": 0,
-                "options": "-c statement_timeout=10000 -c search_path=agents,public"},
+                "options": limits + (" -c default_transaction_read_only=on" if only_reads else "")},
         check=ConnectionPool.check_connection,
     )  # fmt: skip
 

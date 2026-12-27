@@ -77,7 +77,8 @@ class IncidentTest extends Platform {
                 Map.of("runId", run, "kind", "step", "step", Map.of("at", "noon")),
                 Map.of("runId", run, "kind", "result", "result", Map.of("status", "SURE")),
                 Map.of("runId", run, "kind", "result", "result", Map.of()),
-                Map.of("runId", run, "kind", "result", "result", Map.of("status", "DONE", "severity", "BAD")))) {
+                Map.of("runId", run, "kind", "result", "result", Map.of("status", "DONE", "severity", "BAD")),
+                Map.of("runId", run, "kind", "step", "step", Map.of("at", "2026-12-09T12:00:00Z", "summary", "a log line with \0")))) {
             tell(wrong);
         }
         tell(Map.of("runId", run, "kind", "failed", "reason", "the model rests"));
@@ -125,6 +126,28 @@ class IncidentTest extends Platform {
         assertThat(stateOf(alone)).isEqualTo("INVESTIGATING");
         postAs(ravi(), "/api/v1/incidents/" + alone + "/investigations", Map.of()).andExpect(status().isConflict());
         assertThat(auditCount("incident.investigate")).isEqualTo(1);
+    }
+
+    @Test
+    void theAgentsDoNotTouchASeverityThatAPersonSet() throws Exception {
+        UUID id = fires("shop", "HighErrorRate");
+        postAs(ravi(), "/api/v1/incidents/" + id + "/severity", Map.of("severity", "SEV4")).andExpect(status().isNoContent());
+        investigations.finished(run(id), Web.JSON.valueToTree(result("DONE", "shop")));
+        assertThat(incident(id).at("/incident/severity").asString()).isEqualTo("SEV4");
+        UUID other = fires("users", "HighErrorRate");
+        investigations.finished(run(other), Web.JSON.valueToTree(result("DONE", "users")));
+        assertThat(incident(other).at("/incident/severity").asString()).isEqualTo("SEV1");
+    }
+
+    @Test
+    void theAgentsLookAtAnIncidentOnceAtATime() throws Exception {
+        UUID id = fires("shop", "HighErrorRate");
+        // What is left when a change was asked for and refused while they were on it.
+        sql.sql("UPDATE incident SET status = 'NEEDS_PERSON' WHERE id = ?").param(id).update();
+        postAs(ravi(), "/api/v1/incidents/" + id + "/investigations", Map.of()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("The agents are looking at this incident already"));
+        investigations.failed(run(id), "x");
+        postAs(ravi(), "/api/v1/incidents/" + id + "/investigations", Map.of()).andExpect(status().isAccepted());
     }
 
     @Test

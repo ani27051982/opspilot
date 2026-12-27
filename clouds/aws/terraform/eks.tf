@@ -28,8 +28,18 @@ module "eks" {
     kube-proxy = {}
     # Resource metrics for the HorizontalPodAutoscalers (EKS community add-on).
     metrics-server = {}
+    # Volumes for the claims of the chart. EKS makes no default storage class itself, and the chart names none.
+    aws-ebs-csi-driver = {
+      configuration_values = jsonencode({
+        defaultStorageClass = { enabled = true }
+      })
+    }
+    # The network policies of the chart count only with this switch: it is off by default.
     vpc-cni = {
       before_compute = true
+      configuration_values = jsonencode({
+        enableNetworkPolicy = "true"
+      })
     }
   }
 

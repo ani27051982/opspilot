@@ -68,6 +68,8 @@ class AuditTest extends Platform {
         mvc.perform(get("/api/v1/audit/check").with(as("otto", "AUDITOR"))).andExpect(jsonPath("$.intact").value(true))
                 .andExpect(jsonPath("$.entries").value(1100));
         var started = mvc.perform(get("/api/v1/audit/export").with(as("otto", "AUDITOR"))).andReturn();
+        assertThat(started.getRequest().getAsyncContext().getTimeout()).as("a cut file looks like a whole one")
+                .isEqualTo(Duration.ofHours(1).toMillis());
         String file = mvc.perform(asyncDispatch(started)).andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/x-ndjson")).andReturn().getResponse()
                 .getContentAsString();

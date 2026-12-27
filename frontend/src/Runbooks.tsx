@@ -23,7 +23,7 @@ export function Runbooks() {
           )}
         </Loaded>
       </Panel>
-      <Panel kicker="EVERY VERSION IS IN THE AUDIT TRAIL" title="Write a runbook">
+      <Panel kicker="EVERY SAVE IS IN THE AUDIT TRAIL" title="Write a runbook">
         {has("platform-admin") ? <Write reload={live.reload} /> : <p className="quiet">A platform admin can write runbooks.</p>}
       </Panel>
     </div>
@@ -65,7 +65,7 @@ function Write({ reload }: { reload: () => Promise<void> }) {
         <button type="submit" disabled={busy || !ready}>Save</button>
         <button type="button" className="plain" disabled={sections.length >= 20} onClick={() => setSections([...sections, EMPTY])}>Add a part</button>
       </div>
-      <p className="quiet">A short name that exists already replaces that runbook.</p>
+      <p className="quiet">A short name that your company used already replaces that runbook.</p>
     </form>
   );
 }

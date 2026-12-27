@@ -39,11 +39,15 @@ import tools.jackson.databind.ObjectMapper;
  * The steps of a change. A step can run again when the service stops before its result was saved, so
  * each one is safe to repeat; the command looks at what is stored first. Calls to other services happen
  * outside transactions. A failing database makes a step wait and try again.
+ *
+ * <p>A saga that broke for good starts afresh. When its command was sent before that, the steps in front of
+ * the command have nothing to decide any more, and the command itself says that its result is unknown.
  */
 @Component
 public class ChangeSteps {
     private static final Logger LOG = LoggerFactory.getLogger(ChangeSteps.class);
     private static final int TRIES = 8;
+    private static final Verdict ALREADY_SENT = Verdict.go("The command was sent before");
     private final ChangeStore changes;
     private final Boundary boundary;
     private final Policy policy;
@@ -87,6 +91,10 @@ public class ChangeSteps {
     public record Finished(String number, String service, Change.Action action, Status status, boolean proposedByAgents) {
     }
 
+    private static boolean sent(Change change) {
+        return change.commandStatus() != CommandStatus.NONE;
+    }
+
     @Step(name = "policy", maxAttempts = TRIES)
     public Verdict askPolicy(String id) {
         return decide(id);
@@ -99,6 +107,9 @@ public class ChangeSteps {
 
     private Verdict decide(String id) {
         Change change = changes.get(UUID.fromString(id));
+        if (sent(change)) {
+            return ALREADY_SENT;
+        }
         Incident incident = incidents.get(change.incidentId());
         try {
             @SuppressWarnings("unchecked")
@@ -122,6 +133,9 @@ public class ChangeSteps {
     @Step(name = "simulate", maxAttempts = TRIES)
     public Verdict simulate(String id) {
         Change change = changes.get(UUID.fromString(id));
+        if (sent(change)) {
+            return ALREADY_SENT;
+        }
         changes.moveTo(change.id(), Status.SIMULATING, clock.instant());
         try {
             JsonNode seen = sandbox.simulate(change);
@@ -161,6 +175,9 @@ public class ChangeSteps {
     public Verdict people(String id) {
         return transaction.execute(tx -> {
             Change change = changes.lock(UUID.fromString(id));
+            if (sent(change)) {
+                return ALREADY_SENT;
+            }
             List<Approval> approvals = changes.approvals(change.id());
             for (Approval one : approvals) {
                 if (!one.approved()) {
@@ -185,7 +202,7 @@ public class ChangeSteps {
     @Step(name = "command", maxAttempts = TRIES)
     public Verdict command(String id) {
         UUID change = UUID.fromString(id);
-        if (changes.get(change).commandStatus() != CommandStatus.NONE) {
+        if (sent(changes.get(change))) {
             return Verdict.away("The service stopped while the command was being sent");
         }
         Permit permit;
@@ -265,8 +282,10 @@ public class ChangeSteps {
             Sandbox.Result result = sandbox.undo(change.id());
             transaction.executeWithoutResult(tx -> {
                 changes.command(change.id(), CommandStatus.UNDONE, null, text(result.after()), clock.instant());
-                JsonNode from = change.stateAfter() == null ? json.missingNode() : json.readTree(change.stateAfter());
-                remember(change, from, result.after(), true);
+                if ("UNDONE".equals(result.status())) { // and not when the command never came
+                    JsonNode from = change.stateAfter() == null ? json.missingNode() : json.readTree(change.stateAfter());
+                    remember(change, from, result.after(), true);
+                }
             });
             return Verdict.go(String.valueOf(result.detail()));
         } catch (NotCalledException | RestClientException away) {

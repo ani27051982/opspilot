@@ -63,8 +63,11 @@ tests:
     input_series:
       - {series: 'opspilot_worker_idle_seconds{of="telemetry"}', values: '1 60 130 190'}
       - {series: 'opspilot_worker_idle_seconds{of="history"}', values: '1 2 1 2'}
+      # The agents have three minutes, so their worker may be busy for longer than the others.
+      - {series: 'opspilot_worker_idle_seconds{of="investigations"}', values: '1 60 130 190 250 310'}
     promql_expr_test:
       - {expr: 'count by (of) (ALERTS{alertname="WorkerStuck", alertstate="firing"})', eval_time: 3m, exp_samples: [{labels: '{of="telemetry"}', value: 1}]}
+      - {expr: 'count by (of) (ALERTS{alertname="WorkerStuck", alertstate="firing"})', eval_time: 5m, exp_samples: [{labels: '{of="investigations"}', value: 1}, {labels: '{of="telemetry"}', value: 1}]}
   - name: the first unusable message is reported, whoever found it
     interval: 1m
     input_series:

@@ -16,11 +16,12 @@ import signal
 import sys
 import threading
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any
 
 from confluent_kafka import TopicPartition
 from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg import DataError
 
 from app import database, kafka, telemetry
 from app.anomaly import AnomalyModel, Watch
@@ -41,7 +42,7 @@ log = logging.getLogger("opspilot.worker")
 INCIDENTS, CHANGES, CATALOG = "opspilot.incidents", "opspilot.changes", "opspilot.catalog"
 TELEMETRY = ["opspilot.telemetry.metrics", "opspilot.telemetry.logs", "opspilot.telemetry.traces"]
 INVESTIGATIONS, DEAD_LETTER = "opspilot.investigations", "opspilot.dead-letter"
-BROKEN = (ValueError, KeyError, TypeError)  # a message like this never gets better
+BROKEN = (ValueError, KeyError, TypeError, DataError)  # a message like this never gets better
 AT_ONCE = 3
 
 
@@ -85,7 +86,7 @@ class Worker:
         try:
             if messages:
                 self._handle(messages)
-                self.consumer.commit(asynchronous=False)
+                self.consumer.commit(offsets=self._behind(messages), asynchronous=False)
                 telemetry.messages.add(len(messages), {"worker": self.name, "result": "done"})
             self.pause = 1.0
             self.heartbeat.beat()
@@ -128,6 +129,16 @@ class Worker:
         kafka.send_and_wait(self.producer, DEAD_LETTER, message.value() or b"", message.key())
         telemetry.messages.add(1, {"worker": self.name, "result": "dead"})
 
+    @staticmethod
+    def _behind(messages: list[kafka.Message]) -> list[TopicPartition]:
+        """The places after these messages. Without them Kafka would commit whatever was read last, also in a
+        partition whose messages failed and have to be read again."""
+        last: dict[tuple[str, int], int] = {}
+        for message in messages:
+            place = (message.topic(), message.partition())
+            last[place] = max(last.get(place, message.offset()), message.offset())
+        return [TopicPartition(topic, partition, offset + 1) for (topic, partition), offset in last.items()]
+
     def _back_to(self, messages: list[kafka.Message]) -> None:
         first: dict[tuple[str, int], int] = {}
         for message in messages:
@@ -158,7 +169,9 @@ class Incidents:
         self.threads = ThreadPoolExecutor(AT_ONCE, thread_name_prefix="investigation")
 
     def __call__(self, events: list[dict]) -> None:
-        for done in [self.threads.submit(self._one, event) for event in events]:
+        started = [self.threads.submit(self._one, event) for event in events]
+        wait(started)  # all of them, or one would still run when a failed batch is read again
+        for done in started:
             done.result()
 
     def _one(self, event: dict) -> None:

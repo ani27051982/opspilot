@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import runpy
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,6 +53,7 @@ class Message:
 class Consumer:
     def __init__(self, *batches):
         self.batches, self.commits, self.seeks, self.closed = list(batches), 0, [], False
+        self.behind = []
 
     def subscribe(self, topics):
         self.topics = topics
@@ -59,8 +61,9 @@ class Consumer:
     def consume(self, number, timeout):
         return self.batches.pop(0) if self.batches else []
 
-    def commit(self, *, asynchronous):
+    def commit(self, *, offsets, asynchronous):
         self.commits += 1
+        self.behind = [(place.topic, place.partition, place.offset) for place in offsets]
 
     def seek(self, partition):
         self.seeks.append(partition.offset)
@@ -136,6 +139,7 @@ def test_a_service_that_is_away_is_waited_for():
     assert consumer.commits == 0 and consumer.seeks == [7, 7] and waits == [1.0, 2.0]
     part.round(stop)
     assert consumer.commits == 1 and part.pause == 1.0
+    assert consumer.behind == [("t", 0, 9)], "only what was done, and not whatever was read last"
 
 
 def test_a_message_is_not_dropped_when_the_dead_letter_topic_is_away():
@@ -177,6 +181,39 @@ def test_an_investigation_that_cannot_finish_says_so(pool):
     handle([event("incident.investigate", {"runId": "r-1", "incident": incident()["incident"]})])
     [(_, body, _)] = sent(producer)
     assert (body["kind"], body["reason"]) == ("failed", "the model rests")
+
+
+def test_a_batch_that_fails_leaves_nothing_running(pool):
+    """It is read again at once, and the same investigation must not run twice at the same time."""
+    running, twice, asked = set(), [], []
+
+    class Slow:
+        def run(self, run_id, *_):
+            asked.append(run_id)
+            if run_id == "breaks":
+                raise OSError("the database went away")
+            if run_id in running:
+                twice.append(run_id)
+            running.add(run_id)
+            time.sleep(0.3)
+            running.discard(run_id)
+            return {"status": "DONE"}
+
+    batch = [Message(event("incident.investigate", {"runId": run, "incident": incident()["incident"]}), place)
+             for place, run in enumerate(["breaks", "slow"])]  # fmt: skip
+    part, consumer = a_worker(worker.Incidents(Slow(), PgKnowledge(pool), Producer()), batch, batch)
+    for _ in range(2):
+        part.round(SimpleNamespace(wait=lambda _: None))
+    assert sorted(asked) == ["breaks", "breaks", "slow", "slow"] and twice == []
+
+
+def test_what_the_database_can_never_store_goes_aside(pool):
+    closed = {"number": "INC-8", "service": "shop", "title": "a\0b", "outcome": "FIXED"}
+    producer = Producer()
+    part, consumer = a_worker(worker.Incidents(None, PgKnowledge(pool), producer),
+                              [Message(event("incident.closed", closed))], producer=producer)  # fmt: skip
+    part.round(threading.Event())
+    assert [topic for topic, _, _ in producer.sent] == ["opspilot.dead-letter"] and consumer.commits == 1
 
 
 def test_closed_incidents_teach_and_others_pass(pool):

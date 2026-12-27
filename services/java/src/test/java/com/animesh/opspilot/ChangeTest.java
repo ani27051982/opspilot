@@ -168,6 +168,17 @@ class ChangeTest extends Platform {
     }
 
     @Test
+    void aCommandThatNeverCameIsNoChangeInTheHistory() throws Exception {
+        UUID incident = trouble();
+        SANDBOX.command = "500";
+        SANDBOX.neverCame = true;
+        UUID id = approved(incident);
+        assertThat(until(id, "UNDONE").get("detail").asString())
+                .isEqualTo("The answer to the command was lost. The command never came");
+        assertThat(read(ravi(), "/api/v1/service-changes?service=shop")).isEmpty();
+    }
+
+    @Test
     void anUndoIsTriedThreeTimesAndThenAPersonIsCalled() throws Exception {
         UUID incident = trouble();
         SANDBOX.healthy = false;
@@ -306,7 +317,7 @@ class ChangeTest extends Platform {
         UUID incident = trouble();
         service("db", 2);
         for (Map<String, Object> other : List.<Map<String, Object>>of(Map.of("service", "db"),
-                Map.of("parameters", Map.of("to", "v0")))) {
+                Map.of("parameters", Map.of("to", "v0")), Map.of("risk", "MEDIUM"))) {
             Map<String, Object> wish = new HashMap<>(ROLLBACK);
             wish.putAll(other);
             UUID id = UUID.fromString(json(ask(incident, wish)).get("id").asString());
@@ -387,6 +398,25 @@ class ChangeTest extends Platform {
         decide("anna", "APPROVER", id, "APPROVE").andExpect(status().isOk());
         until(id, "VERIFIED");
         assertThat(SANDBOX.commandsOf(id)).isEqualTo(1);
+    }
+
+    @Test
+    void aSagaThatBrokeAfterItsCommandTakesTheChangeBack() throws Exception {
+        UUID incident = trouble();
+        UUID id = approved(incident);
+        until(id, "VERIFIED");
+        // As it is when the saga gave up between the command and its end, long ago.
+        sql.sql("UPDATE change SET status = 'CHECKING', finished_at = NULL, expires_at = expires_at - interval '4 days', "
+                + "updated_at = updated_at - interval '1 hour' WHERE id = ?").param(id).update();
+        POLICY.denies = "Not now";
+        SANDBOX.helps = false; // the copy has the change already
+        assertThat(changes.sweep()).isEqualTo(1);
+        eventually(() -> sql.sql("SELECT finished_at IS NOT NULL FROM change WHERE id = ?").param(id).query(Boolean.class).single());
+        assertThat(change(id).get("detail").asString())
+                .isEqualTo("The service stopped while the command was being sent. Put back as it was");
+        assertThat(statusOf(id)).isEqualTo("UNDONE");
+        assertThat(SANDBOX.commandsOf(id)).isEqualTo(1);
+        assertThat(SANDBOX.undosOf(id)).isEqualTo(1);
     }
 
     @Test

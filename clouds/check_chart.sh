@@ -26,7 +26,7 @@ for cloud in aws azure gcp; do
   tail -n +3 "$FILE" | diff -q - "$OUT" >/dev/null || { echo "$FILE is old: run clouds/check_chart.sh write"; exit 1; }
 done
 check "a cluster on your own machine" -f kind/values.yaml
-check "every other option" --set config.vectorStore.kind=pinecone,config.vectorStore.pineconeIndex=incidents \
+check "every other option" --set config.vectorStore.kind=pinecone,config.vectorStore.pineconeIndex=https://incidents-abc.svc.eu-west-1.pinecone.io \
   --set config.audit.keysFromSecret=true,sandbox.namespace=,sandbox.telemetryUrl=http://collector:4319 \
   --set sandbox.publicKey=key,sources.estate.tenant=northwind,sources.estate.secretKey=ESTATE_SECRET \
   --set config.kafka.securityProtocol=SASL_SSL,config.kafka.mechanism=SCRAM-SHA-512 \

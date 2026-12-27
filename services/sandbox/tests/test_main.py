@@ -73,7 +73,7 @@ def test_only_the_platform_may_ask(http):
         signed("GET", path, body),
         signed("POST", "/v1/simulations", body),
         signed("POST", path, body + b" "),
-        signed("POST", path, body, time.time() - 120),
+        signed("POST", path, body, int(time.time()) - 120),
         good | {"X-Signature": "!"},
         good | {"X-Signed-At": "soon"},
     ):

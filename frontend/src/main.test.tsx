@@ -7,7 +7,7 @@ vi.mock("keycloak-js", async () => ({ default: (await import("./test-backend")).
 
 import { ticks } from "./charts";
 import { useLive } from "./live";
-import { left } from "./format";
+import { day, left } from "./format";
 import { columns } from "./Services";
 
 it("signs in first and then shows the console", async () => {
@@ -45,6 +45,24 @@ it("drops an answer that belongs to another page and loads nothing without a pat
   expect(result.current.data).toBeUndefined();
   await act(() => result.current.reload());
   expect(api.calls).toHaveLength(2);
+});
+
+it("keeps the newer answer when an older question is answered late", async () => {
+  let late: (value: unknown) => void = () => undefined;
+  const api = backend({ "GET /change": [() => new Promise((done) => { late = done; }), { status: "APPROVED" }] });
+  const { result } = renderHook(() => useLive<{ status: string }>("/change"));
+  await waitFor(() => expect(api.calls).toHaveLength(1));
+  await act(() => result.current.reload());
+  expect(result.current.data).toEqual({ status: "APPROVED" });
+  await act(async () => late({ status: "WAITING_APPROVAL" }));
+  expect(result.current.data).toEqual({ status: "APPROVED" });
+});
+
+it("shows the day of a report as it was counted, also west of Greenwich", () => {
+  vi.stubEnv("TZ", "America/New_York");
+  expect(new Date("2026-12-14T00:00:00Z").getDate()).toBe(13);
+  expect(day("2026-12-14T00:00:00Z")).toBe("14 Dec 2026");
+  vi.unstubAllEnvs();
 });
 
 it("puts services into columns, also when they call each other in a circle", () => {

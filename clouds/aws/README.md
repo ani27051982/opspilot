@@ -6,6 +6,11 @@
 
 EKS, a VPC with private nodes, MSK Serverless, RDS for PostgreSQL, ElastiCache for Valkey, S3 with Object Lock, Secrets Manager and ECR. The pods sign in with EKS Pod Identity.
 
+The AWS Load Balancer Controller needs a little more than the chart makes: a GatewayClass `aws-alb` whose
+LoadBalancerConfiguration has the scheme `internet-facing` (the default is `internal`), a TargetGroupConfiguration
+with the target type `ip` for the service `opspilot-gateway`, and a certificate for your name in ACM. It finds the
+certificate by the name and does not read the Secret `opspilot-tls`.
+
 - [terraform/](terraform): the cloud's own parts
 - [helm/values.yaml](helm/values.yaml): the settings of the [chart](../chart) for this cloud
 - [kubernetes/](kubernetes/opspilot.yaml): the manifests that the chart makes from them
